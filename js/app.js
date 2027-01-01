@@ -76,10 +76,21 @@ function accountsView() {
 function cardsView() {
   const shown = M.visibleAccounts(store.state);
   if (!shown.length) return noAccounts();
-  return `<ul class="cards">${shown.map((a) => `<li><button class="large" data-do="detail" data-id="${esc(a.id)}" aria-label="${spokenAccount(a)}">
+  return `<ul class="cards">${shown.map((a) => `<li><button class="large" data-do="card" data-id="${esc(a.id)}" aria-label="${spokenAccount(a)}">
     <span class="tile">${tileSvg(a.tile)}</span>
     <span class="foot"><span class="name">${esc(a.name)}</span><span class="avail">${avail(a.available, a.currency)} <small>AVAIL</small></span></span>
   </button></li>`).join('')}</ul>`;
+}
+
+const mark = (body) => `<span class="mark">${body}</span>`;
+// A card's own page: the card large, and under it what can be done with it.
+function cardBody(account) {
+  const id = esc(account.id);
+  const row = (act, icon, title, small, end = ICON.chevron, more = '') => `<li><button class="does" data-do="${act}" data-id="${id}"${more}>${mark(icon)}<span class="l">${title}<small>${small}</small></span>${end}</button></li>`;
+  return `<div class="face">${tileSvg(account.tile)}</div><h2 class="group2">Manage this account</h2><ul class="doings">
+    ${row('hide-card', ICON.eye, 'Hide this account', 'Leave it out of Accounts and Cards', '<span class="switch"></span>', ` role="switch" aria-checked="${account.hidden}"`)}
+    ${row('edit', ICON.cards, link.secret ? 'Change picture' : 'Edit', link.secret ? 'Choose another picture' : 'Name, amounts and picture')}
+    ${row('detail', ICON.moves, 'Movements', 'Money in and out')}</ul>`;
 }
 
 // A segmented control. act is called with the chosen key; the thumb slides because only classes change.
@@ -154,22 +165,33 @@ const searchHtml = (view) => `<div class="search"><div class="search-top"><label
   <div class="search-by">${segHtml('way', WAYS, view.query.way, 'In or out')}<label class="period"><span class="sr">Period</span><select name="range">${Object.entries({ ...V.RANGES, all: 'Any time' }).map(([key, name]) => `<option value="${key}" ${key === view.query.range ? 'selected' : ''}>${name}</option>`).join('')}</select></label></div>
   <p class="found" role="status"></p></div>`;
 
+// Pay & Transfer: a grid of what there is to do. Only what Bal really can, so nothing that seems to pay.
 function movesView() {
-  if (!store.state.accounts.length) return noAccounts();
-  return '<div class="rows" role="list"></div><p class="rows-end"></p><p class="note">Bal only keeps a record. It can’t pay or transfer.</p>';
+  if (!store.state.accounts.length) return `<div class="pad">${noAccounts()}</div>`;
+  const cell = (id, icon, title, small) => `<li><button data-do="list" data-id="${id}">${icon}<b>${title}</b><small>${small}</small></button></li>`;
+  return `<ul class="grid">${cell('all', ICON.moves, 'Movements', 'in all your accounts')}${cell('future', ICON.calendar, 'Future payments', 'None in the next 7 days')}
+    ${cell('in', ICON.into, 'Money in', 'to your accounts')}${cell('out', ICON.outOf, 'Money out', 'from your accounts')}</ul>
+    <p class="note">Bal only keeps a record. It can’t pay or transfer.</p>`;
 }
+const LISTS = { all: 'Movements', in: 'Money in', out: 'Money out', future: 'Future payments' };
+const NO_FUTURE = '<div class="pad"><div class="panel empty"><b>No planned movements</b></div></div>';
+const listView = (view) => (view.part === 'future' ? NO_FUTURE : changesView());
 
 const PARTS = { past: 'Past', future: 'Future', detail: 'Detail', goal: 'Goal' };
+
+// A line with a name on the left and what it is on the right; with act it opens something.
+const factHtml = (name, value, act, id) => (act
+  ? `<li><button data-do="${act}" data-id="${esc(id)}"><span>${name}</span><span>${value}</span>${ICON.chevron}</button></li>`
+  : `<li><span>${name}</span><span>${value}</span></li>`);
 
 function accountBody(view, account) {
   const part = view.part;
   if (part === 'past') return '<div class="rows" role="list"></div><p class="rows-end"></p>';
-  if (part === 'future') return '<div class="pad"><div class="panel empty"><b>No planned movements</b></div></div>';
-  if (part === 'goal') return `<div class="pad">${goalsHtml(store.state.goals.filter((g) => g.accountId === account.id), account.id)}</div>`;
-  const plain = (name, value) => `<li><span>${name}</span><span>${value}</span></li>`;
-  return `<div class="band"><span class="tile">${tileSvg(account.tile)}</span></div>
-    <ul class="facts">${plain('Account name', esc(account.name))}${plain('Available', money(account.available, account.currency))}${plain('Balance', money(account.balance, account.currency))}${plain('Updated', capital(when(account.updatedAt)))}</ul>
-    ${link.secret ? '' : `<div class="pad"><button class="main" data-do="edit" data-id="${esc(account.id)}">Change amounts</button></div>`}`;
+  if (part === 'future') return NO_FUTURE;
+  if (part === 'goal') return goalBody(account);
+  const plain = (name, value) => factHtml(name, value);
+  return `<div class="band"><button class="picture" data-do="edit" data-id="${esc(account.id)}" aria-label="Change picture"><span class="tile">${tileSvg(account.tile)}</span><span class="badge">${ICON.camera}</span></button></div>
+    <ul class="facts">${link.secret ? plain('Account name', esc(account.name)) : factHtml('Account name', esc(account.name), 'edit', account.id)}${plain('Balance', money(account.balance, account.currency))}${plain('Available', money(account.available, account.currency))}</ul>`;
 }
 
 function movementBody(view, account, e) {
@@ -180,26 +202,35 @@ function movementBody(view, account, e) {
     <ul class="list">${fact('Date', V.dayName(e.date))}${fact('Account', esc(account.name))}${fact('Balance after', money(e.after, currency))}${fact('Category', esc(e.category ?? ''))}${fact('Note', esc(e.note ?? ''))}${fact('Entered', capital(when(e.at)))}</ul></div>`;
 }
 
-function goalsHtml(goals, accountId = '') {
-  const { state } = store;
-  if (!goals.length) {
-    return `<div class="panel empty"><b>No goal${accountId ? '' : 's'} yet</b></div>
-      <button class="main" data-do="new-goal" data-id="${esc(accountId)}">Set a goal</button>`;
-  }
+const noGoal = (accountId = '') => `<div class="pad"><div class="panel empty"><b>No goal${accountId ? '' : 's'} yet</b></div>
+  <button class="main" data-do="new-goal" data-id="${esc(accountId)}">Add a goal</button></div>`;
+const goalsOf = (account) => store.state.goals.filter((g) => g.accountId === account.id);
+const dateName = (day) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }); };
+
+// Part of a circle from the top, clockwise. Nothing at 0.
+const ring = (r, percent, name) => { const length = 2 * Math.PI * r; return percent ? `<circle class="${name}" cx="96.5" cy="96.5" r="${r}" transform="rotate(-90 96.5 96.5)" stroke-dasharray="${(length * percent / 100).toFixed(2)} ${length.toFixed(2)}"/>` : ''; };
+
+function goalBody(account) {
+  const goals = goalsOf(account), hidden = settings().hideAmounts;
+  if (!goals.length) return noGoal(account.id);
   return goals.map((goal) => {
+    const p = M.goalProgress(store.state, goal), { currency } = account;
+    const part = (percent, name, label, small) => `<div class="${name}"><b>${percent}</b><span>${label}</span><small>${small}</small></div>`;
+    return `<section class="aim"><div class="rings"><svg viewBox="0 0 193 193" aria-hidden="true">${ring(90.4, p.elapsed, 'time')}${hidden ? '' : ring(78.2, p.percent, 'saved')}</svg><span class="tile">${tileSvg(account.tile)}</span></div>
+      <div class="two">${part(hidden ? '••' : `${p.percent}%`, 'saved', 'Money Saved', money(account.balance, currency))}${part(`${p.elapsed}%`, 'time', 'Time Elapsed', M.span(p.gone))}</div></section>
+      <ul class="facts">${goal.name === account.name ? '' : factHtml('Goal name', esc(goal.name), 'goal', goal.id)}${factHtml('Goal amount', money(goal.target, currency), 'goal', goal.id)}${factHtml('Starting amount', money(p.start, currency))}
+      ${factHtml('Still to save', money(p.left, currency))}${factHtml('You’ve saved for', M.span(p.gone))}${p.perWeek ? factHtml('Each week that’s about', money(p.perWeek, currency)) : ''}${factHtml('Goal deadline', dateName(goal.date), 'goal', goal.id)}</ul>`;
+  }).join('');
+}
+
+// All goals, under More.
+function goalsView() {
+  const { state } = store;
+  if (!state.goals.length) return noGoal();
+  return `<ul class="facts">${state.goals.map((goal) => {
     const p = M.goalProgress(state, goal);
-    const [y, m, d] = goal.date.split('-').map(Number);
-    const date = new Date(y, m - 1, d).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
-    if (!p) return `<button class="panel goal" data-do="goal" data-id="${esc(goal.id)}"><span class="top">${esc(goal.name)}</span><small>Its account was deleted. Tap to choose another.</small></button>`;
-    const { currency } = p.account;
-    const left = !p.left ? 'Reached' : `${money(p.left, currency)} to go`;
-    const pace = !p.left ? '' : p.days < 0 ? `The date has passed (${date}).` : p.days === 0 ? 'The date is today.' : `About ${money(p.perWeek, currency)} a week until ${date}.`;
-    return `<button class="panel goal" data-do="goal" data-id="${esc(goal.id)}">
-      <span class="top"><span>${esc(goal.name)}</span><span>${settings().hideAmounts ? '' : `${p.percent}%`}</span></span>
-      ${settings().hideAmounts ? '' : `<span class="track"><i data-width="${p.percent}"></i></span>`}
-      <small>${money(p.account.balance, currency)} of ${money(goal.target, currency)} in ${esc(p.account.name)}</small>
-      <small>${left}. ${pace}</small></button>`;
-  }).join('') + `<button class="quiet" data-do="new-goal" data-id="${esc(accountId)}">Add a goal</button>`;
+    return p ? factHtml(esc(goal.name), settings().hideAmounts ? '' : `${p.percent}%`, 'see-goal', p.account.id) : factHtml(esc(goal.name), 'Choose an account', 'goal', goal.id);
+  }).join('')}</ul><div class="pad"><button class="main" data-do="new-goal" data-id="">Add a goal</button></div>`;
 }
 
 function moreView() {
@@ -226,20 +257,29 @@ function moreView() {
 const CHANGES = 50;
 const changesView = () => (store.state.accounts.length ? '<div class="rows" role="list"></div><p class="rows-end"></p>' : noAccounts());
 const TITLES = { ...TABS, goals: 'Goals', changes: 'Latest changes' };
-const SCREENS = { accounts: accountsView, changes: changesView, moves: movesView, cards: cardsView, more: moreView, goals: () => goalsHtml(store.state.goals) };
+const PAGES = ['account', 'movement', 'card', 'goals', 'changes', 'list'];
+const SCREENS = { accounts: accountsView, changes: changesView, moves: movesView, cards: cardsView, more: moreView, goals: goalsView, list: listView };
 const big = (view) => Object.hasOwn(TABS, view.name);
 
 function barHtml(view, title) {
   const button = (act, name, icon, more = '') => `<button class="round${more}" data-do="${act}" aria-label="${name}">${icon}</button>`;
   if (!big(view)) {
+    const goals = view.name === 'account' && view.part === 'goal' ? store.state.goals.filter((g) => g.accountId === view.id) : [];
+    const goal = goals.length === 1 && goals[0];
     return `<header class="bar small">${button('back', 'Back', ICON.back, ' back')}<h1 tabindex="-1">${esc(title)}</h1><div class="actions">
-      ${view.name === 'account' ? `${view.part === 'past' ? button('search', 'Search', ICON.search) : ''}<button class="round" data-do="menu" data-id="${esc(view.id)}" aria-label="Options">${ICON.more}</button>` : ''}</div></header>`;
+      ${view.name === 'list' && view.part !== 'future' ? button('search', 'Search', ICON.search) : ''}${view.name === 'account' ? `${goal ? `<button class="round" data-do="delete-goal" data-id="${esc(goal.id)}" aria-label="Delete goal">${ICON.bin}</button>` : ''}${view.part === 'past' ? button('search', 'Search', ICON.search) : ''}<button class="round" data-do="menu" data-id="${esc(view.id)}" aria-label="Options">${ICON.more}</button>` : ''}</div></header>`;
   }
   const actions = {
     accounts: () => `${button('arrange', 'Arrange accounts', ICON.squares)}${button('changes', 'Latest changes', ICON.bell)}<button class="round initials" data-do="tab" data-id="more" aria-label="More">${esc(settings().initials) || ICON.person}</button>`,
-    moves: () => (store.state.accounts.length ? button('search', 'Search', ICON.search) : ''),
   }[view.name]?.() ?? '';
   return `<header class="bar big"><div class="actions">${actions}</div><h1 tabindex="-1">${esc(title)}</h1></header>`;
+}
+
+// What a list of movements holds: an account's, the latest ones, or all of them, or only those one way.
+function entriesFor(view) {
+  if (view.id) return entriesOf(M.findAccount(store.state, view.id));
+  if (view.name === 'changes') return allEntries().slice(-CHANGES);
+  return view.part === 'all' ? allEntries() : V.filterEntries(allEntries(), { text: '', way: view.part, from: '' });
 }
 
 function draw(view) {
@@ -247,13 +287,13 @@ function draw(view) {
   view.clear = null;
   const account = view.id && M.findAccount(store.state, view.id);
   const entry = view.name === 'movement' && account && entriesOf(account).find((e) => e.id === view.entry);
-  if ((view.name === 'account' && !account) || (view.name === 'movement' && !entry)) { queueMicrotask(() => { if (stack.views().includes(view)) stack.drop(view); }); return; }
+  if ((['account', 'card'].includes(view.name) && !account) || (view.name === 'movement' && !entry)) { queueMicrotask(() => { if (stack.views().includes(view)) stack.drop(view); }); return; }
   const scroller = view.el.querySelector('.scroll');
   const kept = scroller?.scrollTop ?? view.scroll ?? 0;
-  const title = account ? (entry ? 'Movement' : account.name) : TITLES[view.name];
+  const title = account ? (entry ? 'Movement' : account.name) : view.name === 'list' ? LISTS[view.part] : TITLES[view.name];
   const under = view.name === 'account' ? `<div class="under"><p class="sum"><small>AVAIL:</small> <b>${money(account.available, account.currency)}</b></p><p class="sum2">BAL: ${money(account.balance, account.currency)}</p>${segHtml('part', PARTS, view.part, 'What to show')}</div>` : '';
-  const body = entry ? movementBody(view, account, entry) : view.name === 'account' ? accountBody(view, account) : SCREENS[view.name](view);
-  const padded = ['accounts', 'cards', 'more', 'goals'].includes(view.name) ? ' pad' : '';
+  const body = entry ? movementBody(view, account, entry) : view.name === 'account' ? accountBody(view, account) : view.name === 'card' ? cardBody(account) : SCREENS[view.name](view);
+  const padded = ['accounts', 'cards', 'more'].includes(view.name) ? ' pad' : '';
   const html = `${barHtml(view, title)}${under}${view.query ? searchHtml(view) : ''}`;
   if (!scroller) {
     view.el.innerHTML = `<div class="head"></div><div class="scroll"><div class="pull" aria-hidden="true">${SPINNER}</div>${big(view) ? `<div class="large-title" aria-hidden="true"><p>${esc(title)}</p></div>` : ''}<div class="view"></div></div>`;
@@ -264,8 +304,7 @@ function draw(view) {
   const inside = view.el.querySelector('.view');
   inside.className = `view${padded}`;
   inside.innerHTML = body;
-  for (const bar of view.el.querySelectorAll('[data-width]')) bar.style.width = `${bar.dataset.width}%`;
-  if (inside.querySelector('.rows')) drawRows(view, account ? entriesOf(account) : view.name === 'changes' ? allEntries().slice(-CHANGES) : allEntries(), !account);
+  if (inside.querySelector('.rows')) drawRows(view, entriesFor(view), !account);
   view.el.querySelector('.scroll').scrollTop = kept;
   view.scroll = null;
 }
@@ -310,7 +349,7 @@ function selectTab(name) {
 const top = (view) => view.el.querySelector('.scroll').scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 // Redraws what is under the head only, so that a field keeps its focus and the thumb can slide.
 function redrawBody(view) {
-  if (view.name === 'moves' || view.part === 'past') return drawRows(view, view.id ? entriesOf(M.findAccount(store.state, view.id)) : allEntries(), !view.id);
+  if (view.name === 'list' || view.part === 'past') return drawRows(view, entriesFor(view), !view.id);
   return draw(view);
 }
 
@@ -436,19 +475,19 @@ function goalSheet(id, accountId = null) {
   if (!state.accounts.length) return toast('Add an account first');
   const chosen = goal ? goal.accountId : accountId;
   const options = state.accounts.map((a) => `<option value="${esc(a.id)}" ${a.id === chosen ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
-  openSheet(goal ? 'Edit goal' : 'New goal', `
+  openSheet(goal ? 'Edit goal' : 'Add a goal', `
     <label class="field"><span>Account</span><select name="account"><option value="">Choose an account</option>${options}</select></label>
     <label class="field"><span>Goal name</span><input name="name" maxlength="40" autocomplete="off" placeholder="Same as the account" value="${esc(goal?.name ?? '')}"></label>
-    <div class="pair">${moneyField('target', 'Target', goal?.target ?? null, false)}<label class="field"><span>Date</span><input type="date" name="date" value="${goal?.date ?? ''}"></label></div>
-    ${ERROR}<button class="main">Save</button>${goal ? `<button type="button" class="danger" data-do="delete-goal" data-id="${esc(id)}">Delete goal</button>` : ''}`, (form) => {
+    <div class="pair">${moneyField('target', 'Goal amount', goal?.target ?? null, false)}<label class="field"><span>Goal deadline</span><input type="date" name="date" value="${goal?.date ?? ''}"></label></div>
+    ${ERROR}<button class="main">${goal ? 'Save' : 'Set goal'}</button>${goal ? `<button type="button" class="danger" data-do="delete-goal" data-id="${esc(id)}">Delete goal</button>` : ''}`, (form) => {
     const account = M.findAccount(state, form.get('account'));
     const target = readMoney('target'), date = form.get('date');
     if (!account) return fail('Choose an account.');
-    if (!(target > 0)) return fail('Enter a target above zero.');
+    if (!(target > 0)) return fail('Enter a goal amount above zero.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Choose a date.');
     const next = { accountId: account.id, name: form.get('name').trim() || account.name, target, date };
     if (goal) Object.assign(goal, next);
-    else state.goals.push({ id: M.newId(), ...next });
+    else state.goals.push({ id: M.newId(), ...next, start: account.balance, since: new Date().toLocaleDateString('en-CA') });
     closeSheet();
     commit();
   });
@@ -616,7 +655,7 @@ function setPull(height, pulls = document.querySelectorAll('.pull'), dragging = 
   }
 }
 function bindPull(view) {
-  if (view.name !== 'accounts' && view.name !== 'moves' && view.name !== 'account') return;
+  if (view.name !== 'accounts' && view.name !== 'moves' && view.name !== 'account' && view.name !== 'list') return;
   const scroller = view.el.querySelector('.scroll'), pull = [view.el.querySelector('.pull')];
   let startY = null, startX = 0, height = 0;
   scroller.addEventListener('touchstart', (e) => {
@@ -647,6 +686,10 @@ const ACTIONS = {
   tab: selectTab,
   back: () => stack.back(),
   detail: (id) => open({ name: 'account', id, part: 'past' }),
+  card: (id) => open({ name: 'card', id }),
+  list: (part) => open({ name: 'list', part }),
+  'see-goal': (id) => open({ name: 'account', id, part: 'goal' }),
+  'hide-card': (id) => { const account = M.findAccount(store.state, id); account.hidden = !account.hidden; commit(); },
   movement: (key) => { const [id, entry] = key.split('|'); open({ name: 'movement', id, entry }); },
   goals: () => open({ name: 'goals' }),
   changes: () => open({ name: 'changes' }),
@@ -711,7 +754,7 @@ document.addEventListener('click', (event) => {
   const act = button.dataset.do;
   ACTIONS[act](button.dataset.id, button);
   // Redrawing replaced the switch that was tapped; give the focus back to its successor.
-  if (act === 'hide-amounts' && !document.contains(button)) document.querySelector('[role=switch], [data-do="hide-amounts"]')?.focus({ preventScroll: true });
+  if (act.startsWith('hide-') && !document.contains(button)) document.querySelector(`[data-do="${act}"]`)?.focus({ preventScroll: true });
 });
 $('#screens').addEventListener('input', ({ target }) => {
   const view = stack.top();
@@ -735,7 +778,7 @@ const place = SINGLE ? null : takePlace();
 for (const [name, views] of Object.entries(place?.stacks ?? {})) {
   if (!Object.hasOwn(TABS, name)) continue;
   stack.all()[name][0].scroll = views[0]?.scroll;
-  for (const view of views.slice(1)) if (['account', 'movement', 'goals', 'changes'].includes(view.name)) stack.add(view, name);
+  for (const view of views.slice(1)) if (PAGES.includes(view.name)) stack.add(view, name);
 }
 if (place && Object.hasOwn(TABS, place.tab)) stack.select(place.tab);
 render();

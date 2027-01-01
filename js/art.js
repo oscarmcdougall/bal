@@ -42,5 +42,11 @@ export const ICON = {
   back: icon('<path d="M22.2 12.35H3.6M11.1 4.85l-7.5 7.5 7.5 7.5"/>'),
   search: icon('<circle cx="9.5" cy="9" r="7"/><path d="m14.6 14 8 8"/>'),
   chevron: icon('<path d="m9 5 7 7-7 7"/>', 18),
+  bin: icon('<path d="M4.5 6.2V21.5H19.5V6.2M1.8 5.6H22.2M8 5.2V2.2H16V5.2M9.7 10.2V17.3M14.3 10.2V17.3"/>'),
+  calendar: icon('<path d="M2.6 4.6H21.4V21.4H2.6zM2.6 10.2H21.4M7.6 1.4V7M16.4 1.4V7"/>'),
+  into: icon('<path d="M12 2.4V15.6M6.6 10.4L12 15.8L17.4 10.4M2.6 15.2V21.4H21.4V15.2"/>'),
+  outOf: icon('<path d="M12 16V2.8M6.6 8.2L12 2.8L17.4 8.2M2.6 15.2V21.4H21.4V15.2"/>'),
+  eye: icon('<path d="M1.4 12C4 7.4 7.6 5.2 12 5.2S20 7.4 22.6 12C20 16.6 16.4 18.8 12 18.8S4 16.6 1.4 12z"/><circle cx="12" cy="12" r="3.1"/>'),
+  camera: icon('<path d="M2 7H7.4L9.2 4.2H14.8L16.6 7H22V19.6H2z"/><circle cx="12" cy="13" r="3.6"/>', 13),
   refresh: icon('<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6L21 9M21 3v6h-6"/>', 16),
 };

@@ -126,11 +126,26 @@ export function goalProgress(state, goal, now = new Date()) {
   const [y, m, d] = goal.date.split('-').map(Number);
   // Calendar days through UTC, so daylight saving can't shift the count.
   const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  // A goal from before these were kept: from the first amount that is known here.
+  const first = state.changes.reduce((best, c) => (c.accountId === account.id && (!best || c.at < best.at) ? c : best), null);
+  const since = goal.since ? Date.parse(goal.since) : Date.parse((first?.at ?? now.toISOString()).slice(0, 10));
+  const gone = Math.max(0, Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - since) / 864e5));
   return {
-    account, left, days,
+    account, left, days, gone,
+    start: goal.start ?? first?.balance ?? 0,
+    elapsed: days <= 0 ? 100 : Math.floor((gone / (gone + days)) * 100),
     percent: Math.max(0, Math.min(100, Math.floor((account.balance / goal.target) * 100))),
     perWeek: left && days > 0 ? Math.ceil(left / Math.max(1, days / 7)) : null,
   };
+}
+
+// "less than 1 week", "3 weeks", "5 months", "2 years"
+export function span(days) {
+  const say = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (days < 7) return 'less than 1 week';
+  if (days < 61) return say(Math.floor(days / 7), 'week');
+  if (days < 730) return say(Math.floor(days * 12 / 365), 'month');
+  return say(Math.floor(days / 365), 'year');
 }
 
 export const exportJson = (state) => JSON.stringify({ app: 'bal', ...state }, null, 2);
@@ -176,6 +191,8 @@ export function importJson(text) {
     accountId: ids.has(g.accountId) ? g.accountId : null,
     target: cents(g.target, 'a target') > 0 ? g.target : bad('a target is not above zero'),
     date: /^\d{4}-\d{2}-\d{2}$/.test(g.date) && !Number.isNaN(Date.parse(g.date)) ? g.date : bad('a goal has no valid date'),
+    ...(Number.isSafeInteger(g.start) && { start: g.start }),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(g.since) && !Number.isNaN(Date.parse(g.since)) && { since: g.since }),
   }));
   const s = raw.settings ?? {};
   state.settings.hideAmounts = s.hideAmounts === true;

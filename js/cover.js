@@ -1,5 +1,5 @@
 // Hides the amounts while the app is in the background, so the app switcher doesn't show them: what was on the screen, blurred and
-// dark, with the owner's picture or else Bal's mark in the middle. It goes away with a short fade.
+// dark, with the owner's picture, if there is one, in the middle. It goes away with a short fade.
 import { keptPicture } from './icon.js';
 
 const SIZE = 512; // pixels, for 100 points
@@ -28,10 +28,9 @@ async function mark() {
   const picture = keptPicture();
   if (drawn === (picture ?? '')) return;
   const pen = cover.querySelector('canvas').getContext('2d');
+  if (!picture) { pen.clearRect(0, 0, SIZE, SIZE); drawn = ''; return; }
   try {
-    let image;
-    if (picture) image = await createImageBitmap(new Blob([Uint8Array.from(atob(picture.split(',')[1]), (c) => c.charCodeAt(0))]));
-    else { image = Object.assign(new Image(SIZE, SIZE), { src: document.querySelector('link[rel=icon]').href }); await image.decode(); }
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(picture.split(',')[1]), (c) => c.charCodeAt(0))]));
     const sketch = new OffscreenCanvas(SIZE, SIZE), draft = sketch.getContext('2d', { willReadFrequently: true });
     draft.drawImage(image, 0, 0, SIZE, SIZE);
     const pixels = draft.getImageData(0, 0, SIZE, SIZE), box = free(pixels);
@@ -40,7 +39,7 @@ async function mark() {
       draft.putImageData(pixels, 0, 0);
       pen.drawImage(sketch, box.x, box.y, box.side, box.side, 0, 0, SIZE, SIZE);
     } else pen.drawImage(sketch, 0, 0);
-    drawn = picture ?? '';
+    drawn = picture;
   } catch { /* the cover does its work without a mark too */ }
 }
 

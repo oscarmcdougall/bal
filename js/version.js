@@ -1,2 +1,2 @@
 // Written by scripts/stamp.mjs, like the list in sw.js.
-export const VERSION = 'f33fe459f360';
+export const VERSION = '4f414b299a9f';

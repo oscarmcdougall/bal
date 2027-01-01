@@ -1,6 +1,6 @@
 // The owner's own picture for the Home Screen. iOS fetches a touch icon outside the page, so it needs a real address: a
 // function in the owner's database that gives this one picture (db/002_bal_icon.sql). Its token comes from the private
-// link's secret but opens nothing else. Only an app with the private link knows the address; the page has Bal's normal icon.
+// link's secret but opens nothing else. Only an app with the private link knows the address; the page itself has a plain dark square.
 // The picture itself also comes encrypted with the amounts, which tells the app that there is one.
 import { DATABASE } from './config.js';
 
@@ -16,7 +16,7 @@ export function keptAddress() { const value = read(ADDRESS); return value?.start
 // Runs before the page's load event, when WebKit collects the icons. One link only, so nothing else can be preferred.
 export function showIcon() {
   for (const old of document.querySelectorAll('link[rel=apple-touch-icon]')) old.remove();
-  document.head.append(Object.assign(document.createElement('link'), { rel: 'apple-touch-icon', sizes: '180x180', href: keptAddress() ?? 'icons/icon-180.png' }));
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'apple-touch-icon', sizes: '180x180', href: keptAddress() ?? 'icons/plain-180.png' }));
 }
 
 // icon: the picture that came with the amounts, or null for none. Returns whether it is another one than before.

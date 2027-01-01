@@ -3,6 +3,8 @@
 // database's id of the account, date the day it counts for, at the moment it was entered, amount whole cents with sign.
 // kind 'start' is an account's first balance and 'set' a balance that was set by hand, as the difference. So the amounts
 // of an account always add up to its balance. Movements are only added; a correction is one more, with undoes.
+// Movements from before an account's first balance come as a batch: they share a pair with a new 'start', which undoes the start
+// before it and so takes its place. A second start with that pair takes the whole batch back.
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS = ['start', 'set'];
 
@@ -26,10 +28,19 @@ export function checkMoves(list) {
   });
 }
 
+// The movements that count: without starts that another took the place of, and without batches that were taken back.
+export function inForce(moves) {
+  const starts = moves.filter((m) => m.kind === 'start' && m.undoes);
+  if (!starts.length) return moves;
+  const replaced = new Set(starts.map((m) => m.undoes)), batches = new Set(), gone = new Set();
+  for (const { pair } of starts) (batches.has(pair) ? gone : batches).add(pair);
+  return moves.filter((m) => (m.kind === 'start' ? !replaced.has(m.id) : !gone.has(m.pair)));
+}
+
 // Everything of one account, oldest first, each with `time` and `after`, the balance after it. Amounts that
 // were entered on this phone, or came before the database knew movements, follow from the kept balances.
 export function accountEntries(state, account) {
-  const own = state.moves.filter((m) => m.account === account.sourceId);
+  const own = inForce(state.moves.filter((m) => m.account === account.sourceId));
   const entries = own.map((m) => ({ ...m, accountId: account.id }));
   let sum = own.reduce((total, m) => total + m.amount, 0);
   const until = own.reduce((last, m) => (m.at > last ? m.at : last), '');
@@ -47,8 +58,13 @@ export function accountEntries(state, account) {
     const wrong = e.undoes && byId.get(e.undoes);
     if (wrong) { e.time = wrong.time; wrong.corrected = true; }
   }
+  // Within a day as they were entered. But the start comes before everything, and of batches from before it the later one is older.
+  const batches = state.moves.filter((m) => m.kind === 'start' && m.undoes).map((m) => m.pair);
+  const batch = (e) => (e.pair ? batches.indexOf(e.pair) : -1);
+  const start = entries.find((e) => e.kind === 'start');
+  if (start) start.time = entries.reduce((first, e) => Math.min(first, e.time), start.time);
   const order = new Map(entries.map((e, i) => [e, i]));
-  entries.sort((a, b) => a.time - b.time || order.get(a) - order.get(b));
+  entries.sort((a, b) => (b === start) - (a === start) || a.time - b.time || batch(b) - batch(a) || order.get(a) - order.get(b));
   let after = 0;
   for (const e of entries) { after += e.amount; e.after = after; }
   return entries;

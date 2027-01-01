@@ -1,7 +1,7 @@
 // Offline use, and updates that are whole. VERSION and the SHA-256 of every file come from scripts/stamp.mjs.
 // A new version is only taken when each file is exactly the one it was built with: right after publishing, the host can
 // still hand out some old files. Then the install fails, the old version stays, and js/update.js tries again later.
-const VERSION = 'dd1f2e5a10c5';
+const VERSION = '5579f211a12f';
 const FILES = {
   'index.html': '88ce3461ba5d86524385b7536deab62b7d4f0fecbc6d9a276c581819555444db',
   'app.css': '71257ed472be0b30a5c4622a03f4ff3874b072badd9aecd994affbd0d3af5f8b',
@@ -11,7 +11,7 @@ const FILES = {
   'js/art.js': 'be47f21a96aef59764f773d7b15403f4dbccbdbbdf771d356e0068243ee6dfbc',
   'js/chart.js': '7402d70eee38664bc5cd82851a3392ed2a1261b0a94f6e299bc31ef4cc8dd5d4',
   'js/config.js': 'c1f5f07070bcec9c1a13b7da9f3d96fa640dd9defae75f338b53c32687df648a',
-  'js/icon.js': '9e88018123922625737d57c68da26cbcd4c3ccc896a89e67c238e6fb922fb1de',
+  'js/icon.js': '585e1d7825ee2152928ca17bf00415de016ba167985a9a1eb84de463928ea679',
   'js/link.js': '7e754ffa295b6cf7a5ca855be9d9bd8fc0ff3fcb5f993f7f4aef0310fb7ad8f8',
   'js/model.js': '81112cc2d0f2e0c2b243fb17db920a73cf1d93b046ff79f65fad87b424db6736',
   'js/money.js': '9f5e6f34b718baf18995da36c05b3a26dbd337682ddf12add514c68d160e5191',
@@ -27,7 +27,7 @@ const FILES = {
   'icons/icon-512.png': '2db05d7701f8944735c02d7edc3d929247694aa86a7e5ac7eb9054a51c3ed264',
   'icons/icon-maskable-512.png': 'c19bd0b103ce8b212f5c109b6505a7e08b51ca90323647b174fd6af2fb8a5687',
   'icons/launch-1179x2556.png': '7d9e80c21f34f285a293dd44de98fee8085d2ded88e38c97519278762eea78ab',
-  'js/version.js': 'e14f80bc801c62c7e9ad7777b0ee29f9d01597f962241eb78bd48ba62f85325c',
+  'js/version.js': '20901276cb90696cec329fd9b60b05700965a23719e28353416c4dcba3cad81e',
 };
 const CACHE = `bal-${VERSION}`;
 const address = (file) => new URL(file, self.registration.scope).href;

@@ -30,13 +30,13 @@ export function keepIcon(icon) {
   return true;
 }
 
-// Whether the address gives a picture of the right size now. Asked afresh, not from a cache.
+// Whether the address gives a picture of the right size. The answer is kept for a minute at most (Cache-Control).
 export const givesPicture = (address) => new Promise((done) => {
   const image = new Image();
   image.onload = () => done(image.naturalWidth === 180 && image.naturalHeight === 180);
   image.onerror = () => done(false);
   setTimeout(() => done(false), 15000);
-  image.src = `${address}&t=${Date.now()}`;
+  image.src = address; // as it is: the database takes every parameter for an argument and refuses unknown ones
 });
 
 // Once there is a picture: finds its address, and keeps it only when it works. Returns whether it is new.

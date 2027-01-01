@@ -1,28 +1,43 @@
 // Keeps the state in localStorage on this device. Where storage is blocked, the app runs from memory and says so.
-import { importJson, exportJson } from './model.js';
+import { importJson } from './model.js';
+import { checkMoves } from './moves.js';
 import { seedState } from './seed.js';
 
 const KEY = 'bal.state';
+const MOVES = 'bal.moves'; // apart, because they can be many and change seldom
 
 export function openStore(now = () => new Date().toISOString()) {
-  const store = { state: null, saved: true, notice: '', save, reload };
+  let savedMoves = null;
+  const store = { state: null, saved: true, movesLost: false, notice: '', save, reload };
 
   function read() {
     try { return localStorage.getItem(KEY); } catch { store.saved = false; return null; }
   }
+  function parse(text) {
+    let moves = [];
+    try { moves = checkMoves(JSON.parse(localStorage.getItem(MOVES) ?? '[]')); } catch { store.movesLost = true; } // the database still has them
+    const state = importJson(JSON.stringify({ ...JSON.parse(text), moves }));
+    savedMoves = state.moves;
+    return state;
+  }
   function save() {
-    try { localStorage.setItem(KEY, exportJson(store.state)); store.saved = true; } catch { store.saved = false; }
+    const { moves, ...rest } = store.state;
+    try {
+      if (moves !== savedMoves) { localStorage.setItem(MOVES, JSON.stringify(moves)); savedMoves = moves; }
+      localStorage.setItem(KEY, JSON.stringify(rest));
+      store.saved = true;
+    } catch { store.saved = false; }
     return store.saved;
   }
   function reload() {
     const text = read();
-    if (text) store.state = importJson(text);
+    if (text) store.state = parse(text);
   }
 
   const text = read();
   if (text) {
     try {
-      store.state = importJson(text);
+      store.state = parse(text);
       return store;
     } catch {
       // Never overwrite data that can't be read: put it aside first.

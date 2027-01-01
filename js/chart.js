@@ -1,12 +1,12 @@
 import { formatCents } from './money.js';
 
-// One stepped line: an amount holds until the next change, so nothing is drawn that wasn't entered.
+// points: [{ time, value }], oldest first. One stepped line: an amount holds until the next change, so nothing is drawn that wasn't entered.
 const W = 329, H = 168, L = 2, R = 72, TOP = 12, BOTTOM = 24;
 
 const dayLabel = (t, sameDay) => new Date(t).toLocaleString('en-NZ', sameDay ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short' });
 
 function layout(points) {
-  const times = points.map((p) => Date.parse(p.at));
+  const times = points.map((p) => p.time);
   const values = points.map((p) => p.value);
   const t0 = times[0], t1 = times[times.length - 1];
   const low = Math.min(...values), high = Math.max(...values);

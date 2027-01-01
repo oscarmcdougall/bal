@@ -1,31 +1,32 @@
 // The private link: its secret is the part after "#", which browsers never send to a server.
-// Kept apart from the balances, so an export never contains it. n: the newest database row this app has taken in.
+// Kept apart from the balances, so an export never contains it. n: the newest database row this app has taken in,
+// moves: how many rows of each book with movements.
 import { secretFrom } from './sources.js';
 
 const KEY = 'bal.link';
-const FORMAT = 2; // of what is taken from a row; after a change every row is read again, which changes nothing that is known
+const FORMAT = 3; // of what is taken from a row; after a change every row is read again, which changes nothing that is known
 
 export function openLink(location, standalone = false) {
-  const link = { secret: null, n: 0, checkedAt: null, changed: false, save, connect, disconnect };
+  const link = { secret: null, n: 0, moves: [], checkedAt: null, changed: false, save, connect, disconnect };
   let taken = null; // the key that this app last took from its address
   try {
     const kept = JSON.parse(localStorage.getItem(KEY));
     taken = kept?.taken ?? null;
-    if (secretFrom(kept?.secret ?? '') && Number.isSafeInteger(kept.n)) Object.assign(link, { secret: kept.secret, n: kept.format === FORMAT ? kept.n : 0, checkedAt: kept.checkedAt ?? null, changed: kept.changed === true });
+    if (secretFrom(kept?.secret ?? '') && Number.isSafeInteger(kept.n)) Object.assign(link, { secret: kept.secret, ...(kept.format === FORMAT && Array.isArray(kept.moves) ? { n: kept.n, moves: kept.moves } : { n: 0, moves: [] }), checkedAt: kept.checkedAt ?? null, changed: kept.changed === true });
   } catch { /* storage blocked or unreadable: the address can still bring the link */ }
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ secret: link.secret, n: link.n, checkedAt: link.checkedAt, changed: link.changed, taken, format: FORMAT })); } catch { /* works until the app closes */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ secret: link.secret, n: link.n, moves: link.moves, checkedAt: link.checkedAt, changed: link.changed, taken, format: FORMAT })); } catch { /* works until the app closes */ }
   }
   // Returns whether this is another link than before.
   function connect(secret) {
     if (!secret || secret === link.secret) return false;
-    Object.assign(link, { secret, n: 0, checkedAt: null, changed: true });
+    Object.assign(link, { secret, n: 0, moves: [], checkedAt: null, changed: true });
     save();
     return true;
   }
   function disconnect() {
-    Object.assign(link, { secret: null, n: 0, checkedAt: null });
+    Object.assign(link, { secret: null, n: 0, moves: [], checkedAt: null });
     save();
   }
 

@@ -1,9 +1,10 @@
 // Where amounts come from once the app has its private link: sealed snapshots from the database, opened here.
-// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt }], icon? }, amounts in whole
-// cents. icon is there only when it changed (and once in a while again): a data: address, or null for none.
+// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt }], icon?, moves? }, amounts in whole
+// cents. moves counts the rows of each book with movements (js/moves.js), which are rows of their own in the same table. icon is there only when it changed (and once in a while again): a data: address, or null for none.
 import { DATABASE } from './config.js';
 import { TILES } from './model.js';
 import { isIcon } from './icon.js';
+import { checkMoves } from './moves.js';
 
 // "…/#k=<43 characters>", or only the key.
 export function secretFrom(text) {
@@ -13,9 +14,7 @@ export function secretFrom(text) {
 
 export class Offline extends Error {}
 
-// Everything newer than row `after`: { last, snapshots: [{ n, accounts, icon? }] }. Throws a sentence for the user, and then
-// nothing of the answer is used.
-export async function fetchSnapshots(vault, after, fetcher = (...args) => fetch(...args)) {
+async function fetchRows(vault, after, fetcher) {
   let response;
   try {
     response = await fetcher(DATABASE.url, {
@@ -31,24 +30,47 @@ export async function fetchSnapshots(vault, after, fetcher = (...args) => fetch(
   try { body = await response.json(); } catch { throw new Error('Your database’s answer can’t be read.'); }
   if (!Number.isSafeInteger(body?.last) || !Array.isArray(body.snapshots)) throw new Error('Your database’s answer can’t be read.');
   if (body.last < after) throw new Error('Your database has older amounts than this app. Nothing was changed.');
-  const snapshots = [];
+  const rows = [];
   let previous = after;
   for (const { n, ct } of body.snapshots) {
     if (!Number.isSafeInteger(n) || n <= previous || n > body.last) throw new Error('Your database’s answer can’t be read.');
     previous = n;
-    let value;
-    try { value = await vault.open(n, ct); } catch { throw new Error('These amounts can’t be opened with your key. Nothing was changed.'); }
-    snapshots.push({ n, ...checkSnapshot(value) });
+    try { rows.push({ n, value: await vault.open(n, ct) }); } catch { throw new Error('These amounts can’t be opened with your key. Nothing was changed.'); }
   }
   if (previous !== body.last) throw new Error('Your database’s answer isn’t complete. Nothing was changed.');
-  return { last: body.last, snapshots };
+  return { last: body.last, rows };
+}
+
+// Everything newer than row `after`: { last, snapshots: [{ n, accounts, icon?, moves? }] }. Throws a sentence for the user, and
+// then nothing of the answer is used.
+export async function fetchSnapshots(vault, after, fetcher = (...args) => fetch(...args)) {
+  const { last, rows } = await fetchRows(vault, after, fetcher);
+  return { last, snapshots: rows.map(({ n, value }) => ({ n, ...checkSnapshot(value) })) };
+}
+
+// The movements beyond those taken: { taken, moves }. counts is how many rows each book has, from the newest snapshot; a
+// book is never longer than one answer of the database, so a new phone can fetch them all too.
+export async function fetchMoves(vault, counts, taken, fetcher = (...args) => fetch(...args)) {
+  const books = await Promise.all(counts.map(async (count, i) => {
+    const after = taken[i] ?? 0;
+    if (after >= count) return { last: after, rows: [] };
+    return fetchRows(await vault.book(`moves/${i + 1}`), after, fetcher);
+  }));
+  if (books.some((b, i) => b.last < counts[i])) throw new Error('Your database’s answer isn’t complete. Nothing was changed.');
+  return { taken: books.map((b) => b.last), moves: checkMoves(books.flatMap((b) => b.rows.flatMap((r) => r.value.moves))) };
 }
 
 export function checkSnapshot(value) {
-  const accounts = checkAccounts(value);
-  if (value.icon === undefined) return { accounts };
-  if (value.icon !== null && !isIcon(value.icon)) throw new Error('The icon is wrong.');
-  return { accounts, icon: value.icon };
+  const out = { accounts: checkAccounts(value) };
+  if (value.icon !== undefined) {
+    if (value.icon !== null && !isIcon(value.icon)) throw new Error('The icon is wrong.');
+    out.icon = value.icon;
+  }
+  if (value.moves !== undefined) {
+    if (!Array.isArray(value.moves) || !value.moves.every((n) => Number.isSafeInteger(n) && n > 0)) throw new Error('The count of movements is wrong.');
+    out.moves = value.moves;
+  }
+  return out;
 }
 
 export function checkAccounts(value) {

@@ -23,6 +23,9 @@ export const tileSvg = (key) =>
   `<svg viewBox="0 0 99.4 62.5" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${TILE[key] ?? TILE.coin}</svg>`;
 
 const icon = (body, size = 24) => `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+// Eight spokes; the brightest goes round clockwise and the ones behind it fade.
+export const SPINNER = `<svg class="spinner" viewBox="0 0 35 35" aria-hidden="true">${[1, .72, .55, .4, .27, .27, .27, .27].map((o, i) => `<rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="${o}" transform="rotate(${45 - i * 45} 17.5 17.5)"/>`).join('')}</svg>`;
+
 export const ICON = {
   eye: icon('<path d="M1.5 12C4.5 6.8 8 4.5 12 4.5S19.5 6.8 22.5 12C19.5 17.2 16 19.5 12 19.5S4.5 17.2 1.5 12z"/><circle cx="12" cy="12" r="3.2"/>'),
   eyeOff: icon('<path d="M1.5 12C4.5 6.8 8 4.5 12 4.5S19.5 6.8 22.5 12C19.5 17.2 16 19.5 12 19.5S4.5 17.2 1.5 12z"/><path d="M4 21 20 3"/>'),
@@ -34,7 +37,8 @@ export const ICON = {
   more: '<svg class="i dots" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg>',
   cardDots: '<svg width="20" height="4.4" viewBox="0 0 20 4.4" aria-hidden="true"><circle cx="2.2" cy="2.2" r="2.1"/><circle cx="10" cy="2.2" r="2.1"/><circle cx="17.8" cy="2.2" r="2.1"/></svg>',
   person: icon('<circle cx="12" cy="8" r="4.5"/><path d="M3.5 21.5a8.5 8.5 0 0 1 17 0"/>'),
-  back: icon('<path d="M15 3.5 6.5 12l8.5 8.5"/>'),
+  back: icon('<path d="M22.5 12H3M11 3.6 2.6 12l8.4 8.4"/>'),
+  search: icon('<circle cx="9.5" cy="9" r="7"/><path d="m14.6 14 8 8"/>'),
   chevron: icon('<path d="m9 5 7 7-7 7"/>', 18),
   refresh: icon('<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6L21 9M21 3v6h-6"/>', 16),
 };

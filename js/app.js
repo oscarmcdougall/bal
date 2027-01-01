@@ -1,15 +1,18 @@
 import * as M from './model.js';
+import * as V from './moves.js';
 import { formatCents, formatDelta, parseCents } from './money.js';
-import { fetchSnapshots, secretFrom, Offline } from './sources.js';
+import { fetchSnapshots, fetchMoves, secretFrom, Offline } from './sources.js';
 import { openVault } from './vault.js';
 import { openLink, prepareIcon } from './link.js';
 import { openStore } from './store.js';
-import { tileSvg, TILE_NAMES, ICON } from './art.js';
+import { tileSvg, TILE_NAMES, ICON, SPINNER } from './art.js';
 import { showIcon, keepIcon, findAddress, givesPicture, keptAddress, keptPicture } from './icon.js';
 import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
 import { fitScreen, screenLine } from './viewport.js';
 import { chartHtml, bindChart } from './chart.js';
+import { showRows } from './rows.js';
+import { createStack } from './stack.js';
 
 const SINGLE = globalThis.BAL_SINGLE === true; // the one-file version: no database, no service worker
 const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -19,7 +22,6 @@ const now = () => new Date().toISOString();
 
 const store = openStore(now);
 const link = openLink(SINGLE ? { hash: '' } : location, STANDALONE);
-const ui = { tab: 'accounts', account: null, page: null }; // page: a screen inside a tab, now only 'goals' in More
 const settings = () => store.state.settings;
 const MASK = '$••••';
 
@@ -48,7 +50,7 @@ const TABS = { accounts: 'Accounts', moves: 'Pay & Transfer', cards: 'Cards', mo
 const spokenAccount = (a) => `${esc(a.name)}. Available ${spoken(a.available, a.currency)}. Balance ${spoken(a.balance, a.currency)}.`;
 
 function noAccounts() {
-  if (link.secret && !store.state.accounts.length) return '<div class="panel empty"><b>Connected</b>Your accounts appear here as soon as they are fetched. Pull down to try again.</div>';
+  if (link.secret && !store.state.accounts.length) return refreshing ? `<div class="wait" role="status" aria-label="Fetching your accounts">${SPINNER}</div>` : '<div class="panel empty"><b>Connected</b>Your accounts appear here as soon as they are fetched. Pull down to try again.</div>';
   if (store.state.accounts.length) return '<div class="panel empty"><b>All your accounts are hidden</b>Show them again under More.</div>';
   return `<div class="panel empty"><b>Welcome to Bal</b>Keep an eye on your balances, all in one place. Add an account, or import a Bal file you already have. Everything stays on this device.</div>
     <button class="main" data-do="add">Add an account</button><button class="quiet" data-do="import">Import</button>${SINGLE ? '' : '<button class="quiet" data-do="link">Paste private link</button>'}`;
@@ -79,56 +81,146 @@ function cardsView() {
   </button></li>`).join('')}</ul>`;
 }
 
+// A segmented control. act is called with the chosen key; the thumb slides because only classes change.
+function segHtml(act, options, chosen, label) {
+  const keys = Object.keys(options);
+  return `<div class="seg n${keys.length} i${keys.indexOf(chosen)}" role="tablist" aria-label="${label}"><i class="thumb"></i>${keys.map((key) =>
+    `<button role="tab" data-do="${act}" data-id="${key}" aria-selected="${key === chosen}">${options[key]}</button>`).join('')}</div>`;
+}
+function chooseSeg(button) {
+  const box = button.parentElement, buttons = [...box.querySelectorAll('button')];
+  buttons.forEach((b) => b.setAttribute('aria-selected', b === button));
+  box.className = `seg n${buttons.length} i${buttons.indexOf(button)}`;
+}
+
+// What the accounts' entries are is worked out once per redraw.
+let known = new Map();
+function entriesOf(account) {
+  if (!known.has(account.id)) known.set(account.id, V.accountEntries(store.state, account));
+  return known.get(account.id);
+}
+const allEntries = () => V.merge(M.visibleAccounts(store.state).map(entriesOf));
+const accountOf = (e) => M.findAccount(store.state, e.accountId);
+const signed = (cents, currency) => (settings().hideAmounts ? MASK : formatDelta(cents, currency));
+
 // One figure with its line underneath; before a second value exists it says so instead of drawing one.
-function valuePanel(title, points, current, currency, emptyText) {
-  const last = points[points.length - 1];
-  const body = points.length < 2
-    ? `<div class="empty"><b>No line yet</b>${emptyText}</div>`
+function valuePanel(view, title, entries, current, currency) {
+  const range = view.range ?? 'all';
+  const points = V.balanceLine(entries, range);
+  const body = entries.length < 2
+    ? '<div class="empty"><b>No line yet</b>It starts when a balance changes for the first time.</div>'
     : settings().hideAmounts
       ? '<div class="empty"><b>Line hidden</b>Show your amounts to see it.</div>'
-      : chartHtml(points, `${esc(title)}: from ${formatCents(points[0].value, currency)} to ${formatCents(last.value, currency)} over ${plural(points.length, 'value')}. All changes are listed below.`, currency);
-  return `<section class="panel"><h2>${title}</h2><div class="big" id="figure">${money(current, currency)}</div>
-    <div class="when" id="figure-when">${last ? capital(when(last.at)) : ''}</div>${body}</section>`;
+      : `${chartHtml(points, `${esc(title)}: from ${formatCents(points[0].value, currency)} to ${formatCents(current, currency)}. Every change is in the list.`, currency)}${segHtml('range', V.RANGES, range, 'Period')}`;
+  view.chart = entries.length > 1 && !settings().hideAmounts ? { points, currency } : null;
+  return `<section class="panel"><h2>${title}</h2><div class="big figure">${money(current, currency)}</div><div class="when">Now</div>${body}</section>`;
+}
+function bindLine(view) {
+  const chart = view.chart && view.el.querySelector('[data-chart]');
+  if (!chart) return;
+  const { points, currency } = view.chart;
+  bindChart(chart, points, (point) => {
+    const p = point ?? points[points.length - 1];
+    view.el.querySelector('.figure').textContent = formatCents(p.value, currency);
+    view.el.querySelector('.when').textContent = p === points[points.length - 1] ? 'Now' : capital(when(new Date(p.time).toISOString()));
+  });
 }
 
-function changesHtml(changes, withName) {
-  const state = store.state;
-  return `<ul class="list">${changes.slice(0, 200).map((c) => {
-    const { name, currency } = M.findAccount(state, c.accountId);
-    const field = c.previous && c.previous.balance === c.balance ? 'available' : 'balance';
-    const delta = c.previous ? c[field] - c.previous[field] : 0;
-    const title = c.previous ? (settings().hideAmounts ? 'Changed' : `${delta > 0 ? '↑' : '↓'} ${formatDelta(delta, currency)}${field === 'available' ? ' available' : ''}`) : 'First value';
-    return `<li><div class="row"><span>${withName ? esc(name) : title}<small>${withName ? `${title} · ` : ''}${capital(when(c.at))}</small></span>
-      <span class="end strong">${money(c[field], currency)}</span></div></li>`;
-  }).join('')}</ul>${changes.length > 200 ? '<p class="note">The latest 200 changes. An export has them all.</p>' : ''}`;
+// ---- Movements: one list for an account and for all of them ----
+
+const MONTH = 48, ROW = 182 / 3; // points, as in the bank's list
+
+function rowHtml(e, all) {
+  const { name, currency } = accountOf(e);
+  const title = V.entryTitle(e), day = V.dayName(e.date);
+  const way = e.amount < 0 ? 'out' : 'in';
+  const label = settings().hideAmounts ? `${title}, ${day}` : `${title}, ${formatCents(Math.abs(e.amount), currency)} ${way}, ${day}, balance after ${formatCents(e.after, currency)}`;
+  return `<button class="mv" data-do="movement" data-id="${esc(e.accountId)}|${esc(e.id)}" aria-label="${esc(label)}${all ? `, ${esc(name)}` : ''}">
+    <span class="l"><span class="what">${esc(title)}</span><span class="day">${day}${all ? ` · ${esc(name)}` : ''}${e.corrected ? ' · Corrected' : ''}</span></span>
+    <span class="r"><span>${signed(e.amount, currency)}</span><span class="after">${money(e.after, currency)}</span></span>${ICON.chevron}</button>`;
 }
 
-function movesView() {
-  const { state } = store;
-  const changes = M.changeList(state);
-  if (!changes.length) return '<div class="panel empty"><b>Nothing to show yet</b>Each change to a balance appears here with its date. Bal only shows money moving; it can’t pay or transfer.</div>';
-  const sum = M.totals(state);
-  return `<p class="lead">What came into and went out of your accounts. Bal only shows it; it can’t pay or transfer.</p>
-    ${valuePanel('Total balance', M.totalSeries(state), sum.balance, sum.currency, 'It starts when a balance changes for the first time.')}
-    ${sum.left ? `<p class="note">${plural(sum.left, 'account')} in another currency ${sum.left === 1 ? 'isn’t' : 'aren’t'} in the total.</p>` : ''}
-    <h2 class="group">Changes</h2>${changesHtml(changes, true)}`;
-}
-
-function detailView(account) {
-  return `${valuePanel('Balance', M.accountSeries(store.state, account.id), account.balance, account.currency, 'There is only one value so far. It starts when this balance changes.')}
-    <ul class="list"><li><div class="row"><span>Available</span><span class="end strong">${money(account.available, account.currency)}</span></div></li>
-    <li><div class="row"><span>Updated</span><span class="end">${capital(when(account.updatedAt))}</span></div></li></ul>
-    <h2 class="group">Changes</h2>${changesHtml(M.changeList(store.state, account.id), false)}
-    ${link.secret ? '' : `<div class="group"></div><button class="main" data-do="edit" data-id="${esc(account.id)}">Change amounts</button>`}`;
-}
-
-function goalsView() {
-  const { state } = store;
-  if (!state.goals.length) {
-    return `<div class="panel empty"><b>No goals yet</b>Choose an account, an amount and a date. Bal shows how far along you are and how much a week is left to save.</div>
-      <button class="main" data-do="goal">Set a goal</button>`;
+// Puts the list into .rows, by the search of this screen, newest first.
+function drawRows(view, entries, all) {
+  view.clear?.();
+  const q = view.query;
+  const found = q ? V.filterEntries(entries, { ...q, from: V.rangeStart(q.range) ? V.localDay(V.rangeStart(q.range)) : '' }, (e) => (all ? accountOf(e).name : '')) : entries;
+  const items = [];
+  let month = '';
+  for (let i = found.length - 1; i >= 0; i--) {
+    const e = found[i];
+    if (e.date.slice(0, 7) !== month) {
+      month = e.date.slice(0, 7);
+      const title = V.monthName(month);
+      if (items.length) items[items.length - 1].last = true;
+      items.push({ height: MONTH, html: () => `<h2 class="month">${title}</h2>` });
+    }
+    const item = { height: ROW, last: false, html: () => rowHtml(e, all).replace('class="mv"', `class="mv${item.last ? ' last' : ''}"`) };
+    items.push(item);
   }
-  return state.goals.map((goal) => {
+  if (items.length) items[items.length - 1].last = true;
+  const host = view.el.querySelector('.rows'), end = view.el.querySelector('.rows-end');
+  host.textContent = '';
+  view.clear = showRows(view.el.querySelector('.scroll'), host, items);
+  const sum = V.inAndOut(found);
+  const { currency } = M.totals(store.state);
+  const totals = view.el.querySelector('.found');
+  if (totals) totals.textContent = `${plural(found.length, 'result')}${sum.count && !settings().hideAmounts ? `: ${formatDelta(sum.in, currency)} in, ${formatDelta(sum.out, currency)} out` : ''}`;
+  end.innerHTML = q && !found.length ? '<b>Nothing found</b>Try another word, or a longer period.' : entries.length < 8 && !q ? 'This is everything Bal knows so far. Older movements are not in it.' : '';
+}
+
+const WAYS = { all: 'All', in: 'In', out: 'Out' };
+const searchHtml = (view) => `<div class="search"><div class="search-top"><label>${ICON.search}<input type="search" name="search" placeholder="Search" aria-label="Search movements" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(view.query.text)}"></label>
+  <button data-do="search">Cancel</button></div>
+  <div class="search-by">${segHtml('way', WAYS, view.query.way, 'In or out')}<label class="period"><span class="sr">Period</span><select name="range">${Object.entries({ ...V.RANGES, all: 'Any time' }).map(([key, name]) => `<option value="${key}" ${key === view.query.range ? 'selected' : ''}>${name}</option>`).join('')}</select></label></div>
+  <p class="found" role="status"></p></div>`;
+
+function movesView(view) {
+  const { state } = store;
+  if (!state.accounts.length) return noAccounts();
+  const sum = M.totals(state);
+  return `<div class="pad"><p class="lead">What came into and went out of your accounts. Bal only shows it; it can’t pay or transfer.</p>
+    ${valuePanel(view, 'Total balance', V.merge(M.visibleAccounts(state).filter((a) => a.currency === sum.currency).map(entriesOf)), sum.balance, sum.currency)}
+    ${sum.left ? `<p class="note">${plural(sum.left, 'account')} in another currency ${sum.left === 1 ? 'isn’t' : 'aren’t'} in the total.</p>` : ''}</div>
+    <div class="rows" role="list"></div><p class="rows-end"></p>`;
+}
+
+const PARTS = { past: 'Past', future: 'Future', detail: 'Detail', goal: 'Goal' };
+
+function accountBody(view, account) {
+  const part = view.part;
+  if (part === 'past') return '<div class="rows" role="list"></div><p class="rows-end"></p>';
+  if (part === 'future') return '<div class="pad"><div class="panel empty"><b>No planned movements</b>Bal doesn’t know of any. They can appear here once it is connected to a bank feed.</div></div>';
+  if (part === 'goal') return `<div class="pad">${goalsHtml(store.state.goals.filter((g) => g.accountId === account.id), account.id)}</div>`;
+  const entries = entriesOf(account);
+  const fact = (name, value) => `<li><div class="row"><span>${name}</span><span class="end strong">${value}</span></div></li>`;
+  const months = V.monthTotals(entries).slice(0, 24).map((m) => `<li><div class="row"><span>${V.monthName(m.month)}<small>${m.count ? plural(m.count, 'movement') : 'No movements'}${m.set && !settings().hideAmounts ? `, ${formatDelta(m.set, account.currency)} set by hand` : ''}</small></span>
+    <span class="end strong">${m.in || !m.count ? `${signed(m.in, account.currency)} in` : ''}${m.in && m.out ? '<br>' : ''}${m.out ? `${signed(m.out, account.currency)} out` : ''}</span></div></li>`).join('');
+  return `<div class="pad">${valuePanel(view, 'Balance', entries, account.balance, account.currency)}
+    <h2 class="group">Each month</h2><ul class="list">${months}</ul>
+    <h2 class="group">Account</h2><ul class="list">${fact('Available', money(account.available, account.currency))}${fact('Balance', money(account.balance, account.currency))}${fact('Updated', capital(when(account.updatedAt)))}</ul>
+    ${link.secret ? '' : `<div class="group"></div><button class="main" data-do="edit" data-id="${esc(account.id)}">Change amounts</button>`}</div>`;
+}
+
+function movementBody(view, account, e) {
+  const fact = (name, value) => (value ? `<li><div class="row"><span>${name}</span><span class="end strong wrap">${value}</span></div></li>` : '');
+  const { currency } = account;
+  return `<div class="pad"><section class="panel move-top"><h2>${esc(V.entryTitle(e))}</h2><div class="big">${signed(e.amount, currency)}</div>
+      <div class="when">${e.kind ? 'Set by hand' : e.amount < 0 ? 'Money out' : 'Money in'}</div></section>
+    <ul class="list">${fact('Date', V.dayName(e.date))}${fact('Account', esc(account.name))}${fact('Balance after', money(e.after, currency))}${fact('Category', esc(e.category ?? ''))}${fact('Note', esc(e.note ?? ''))}${fact('Entered', capital(when(e.at)))}</ul>
+    ${e.kind === 'set' ? '<p class="note">The balance was set to another amount. What was spent or received isn’t known.</p>' : ''}
+    ${e.kind === 'start' ? '<p class="note">The balance this account had when Bal began to follow it.</p>' : ''}
+    ${e.corrected ? '<p class="note">This was a mistake. A correction takes it back, right above it in the list.</p>' : ''}
+    ${e.undoes ? '<p class="note">This takes back a movement that was entered by mistake.</p>' : ''}</div>`;
+}
+
+function goalsHtml(goals, accountId = '') {
+  const { state } = store;
+  if (!goals.length) {
+    return `<div class="panel empty"><b>No goal${accountId ? '' : 's'} yet</b>Choose ${accountId ? '' : 'an account, '}an amount and a date. Bal shows how far along you are and how much a week is left to save.</div>
+      <button class="main" data-do="new-goal" data-id="${esc(accountId)}">Set a goal</button>`;
+  }
+  return goals.map((goal) => {
     const p = M.goalProgress(state, goal);
     const [y, m, d] = goal.date.split('-').map(Number);
     const date = new Date(y, m - 1, d).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -141,7 +233,7 @@ function goalsView() {
       ${settings().hideAmounts ? '' : `<span class="track"><i data-width="${p.percent}"></i></span>`}
       <small>${money(p.account.balance, currency)} of ${money(goal.target, currency)} in ${esc(p.account.name)}</small>
       <small>${left}. ${pace}</small></button>`;
-  }).join('') + '<button class="quiet" data-do="goal">Add a goal</button>';
+  }).join('') + `<button class="quiet" data-do="new-goal" data-id="${esc(accountId)}">Add a goal</button>`;
 }
 
 function moreView() {
@@ -165,39 +257,84 @@ function moreView() {
     <p class="note">Bal is not connected to a bank. Title font: Jost, SIL Open Font License.</p>`;
 }
 
-function render() {
-  const account = ui.account && M.findAccount(store.state, ui.account);
-  if (!account) ui.account = null;
-  const inside = account || ui.page;
-  const hide = settings().hideAmounts;
-  $('#header').innerHTML = `${inside ? `<button class="round back" data-do="back" aria-label="Back to ${esc(TABS[ui.tab])}">${ICON.back}</button>` : ''}
-    <div class="actions"><button class="round" data-do="hide-amounts" aria-label="Hide amounts" aria-pressed="${hide}">${hide ? ICON.eyeOff : ICON.eye}</button>
-    <button class="round" data-do="add" aria-label="Add an account">${ICON.add}</button>
-    <button class="round initials" data-do="initials" aria-label="Your initials">${esc(settings().initials) || ICON.person}</button></div>
-    <h1>${esc(account ? account.name : ui.page ? 'Goals' : TABS[ui.tab])}</h1>`;
-  $('#tabs').innerHTML = Object.entries(TABS).map(([key, name]) =>
-    `<button data-do="tab" data-id="${key}" ${key === ui.tab ? 'aria-current="page"' : ''}>${ICON[key]}<span>${esc(name)}</span></button>`).join('');
-  const views = { accounts: accountsView, moves: movesView, cards: cardsView, more: moreView };
-  $('#view').innerHTML = account ? detailView(account) : ui.page ? goalsView() : views[ui.tab]();
-  for (const bar of document.querySelectorAll('[data-width]')) bar.style.width = `${bar.dataset.width}%`;
+// ---- Drawing a screen ----
 
-  const chart = $('[data-chart]');
-  if (chart) {
-    const points = account ? M.accountSeries(store.state, account.id) : M.totalSeries(store.state);
-    const currency = account ? account.currency : M.totals(store.state).currency;
-    bindChart(chart, points, (point) => {
-      const p = point ?? points[points.length - 1];
-      $('#figure').textContent = formatCents(p.value, currency);
-      $('#figure-when').textContent = capital(when(p.at));
-    });
+const SCREENS = { accounts: accountsView, moves: movesView, cards: cardsView, more: moreView, goals: () => goalsHtml(store.state.goals) };
+const big = (view) => Object.hasOwn(TABS, view.name);
+
+function barHtml(view, title) {
+  const button = (act, name, icon, more = '') => `<button class="round${more}" data-do="${act}" aria-label="${name}">${icon}</button>`;
+  if (!big(view)) {
+    return `<header class="bar small">${button('back', 'Back', ICON.back, ' back')}<h1 tabindex="-1">${esc(title)}</h1><div class="actions">
+      ${view.name === 'account' ? `${view.part === 'past' ? button('search', 'Search', ICON.search) : ''}<button class="round" data-do="menu" data-id="${esc(view.id)}" aria-label="Options">${ICON.more}</button>` : ''}</div></header>`;
   }
+  const hide = settings().hideAmounts;
+  return `<header class="bar big"><div class="actions">${view.name === 'moves' && store.state.accounts.length ? button('search', 'Search', ICON.search) : ''}
+    <button class="round" data-do="hide-amounts" aria-label="Hide amounts" aria-pressed="${hide}">${hide ? ICON.eyeOff : ICON.eye}</button>
+    ${button('add', 'Add an account', ICON.add)}<button class="round initials" data-do="initials" aria-label="Your initials">${esc(settings().initials) || ICON.person}</button></div>
+    <h1 tabindex="-1">${esc(title)}</h1></header>`;
 }
 
-function go(tab, account = null, page = null) {
-  Object.assign(ui, { tab, account, page });
-  render();
-  $('#main').scrollTop = 0;
-  $('#main').focus({ preventScroll: true });
+function draw(view) {
+  view.clear?.();
+  view.clear = view.chart = null;
+  const account = view.id && M.findAccount(store.state, view.id);
+  const entry = view.name === 'movement' && account && entriesOf(account).find((e) => e.id === view.entry);
+  if ((view.name === 'account' && !account) || (view.name === 'movement' && !entry)) { queueMicrotask(() => { if (stack.views().includes(view)) stack.drop(view); }); return; }
+  const scroller = view.el.querySelector('.scroll');
+  const kept = scroller?.scrollTop ?? view.scroll ?? 0;
+  const title = account ? (entry ? 'Movement' : account.name) : view.name === 'goals' ? 'Goals' : TABS[view.name];
+  const under = view.name === 'account' ? `<div class="under"><p class="sum"><small>AVAIL:</small> <b>${money(account.available, account.currency)}</b></p><p class="sum2">BAL: ${money(account.balance, account.currency)}</p>${segHtml('part', PARTS, view.part, 'What to show')}</div>` : '';
+  const body = entry ? movementBody(view, account, entry) : view.name === 'account' ? accountBody(view, account) : SCREENS[view.name](view);
+  const padded = ['accounts', 'cards', 'more', 'goals'].includes(view.name) ? ' pad' : '';
+  const html = `${barHtml(view, title)}${under}${view.query ? searchHtml(view) : ''}`;
+  if (!scroller) {
+    view.el.innerHTML = `<div class="head"></div><div class="scroll"><div class="pull" aria-hidden="true">${SPINNER}</div><div class="view"></div></div>`;
+    bindPull(view);
+  }
+  view.el.querySelector('.head').innerHTML = html;
+  const inside = view.el.querySelector('.view');
+  inside.className = `view${padded}`;
+  inside.innerHTML = body;
+  for (const bar of view.el.querySelectorAll('[data-width]')) bar.style.width = `${bar.dataset.width}%`;
+  if (inside.querySelector('.rows')) drawRows(view, account ? entriesOf(account) : allEntries(), !account);
+  view.el.querySelector('.scroll').scrollTop = kept;
+  view.scroll = null;
+  bindLine(view);
+}
+
+const stack = createStack($('#screens'), {
+  tabs: Object.keys(TABS), draw, leave: (view) => view.clear?.(), blocked: () => sheet.open,
+});
+for (const name of Object.keys(TABS)) stack.add({ name }, name);
+
+function drawTabs() {
+  $('#tabs').innerHTML = Object.entries(TABS).map(([key, name]) =>
+    `<button data-do="tab" data-id="${key}" ${key === stack.tab ? 'aria-current="page"' : ''}>${ICON[key]}<span>${esc(name)}</span></button>`).join('');
+}
+function render() {
+  known = new Map();
+  stack.render();
+}
+function open(view) {
+  stack.open(view);
+  view.el.querySelector('h1').focus({ preventScroll: true });
+}
+function selectTab(name) {
+  if (name !== stack.tab) {
+    stack.select(name);
+    for (const button of $('#tabs').children) if (button.dataset.id === name) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+    return;
+  }
+  // The tab you are in: back to its first screen, and there to the top.
+  const views = stack.views();
+  if (views.length > 1) { for (const view of views.slice(1, -1)) stack.drop(view); stack.back(); } else top(views[0]);
+}
+const top = (view) => view.el.querySelector('.scroll').scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+// Redraws what is under the head only, so that a field keeps its focus and the thumb can slide.
+function redrawBody(view) {
+  if (view.name === 'moves' || view.part === 'past') return drawRows(view, view.id ? entriesOf(M.findAccount(store.state, view.id)) : allEntries(), !view.id);
+  return draw(view);
 }
 
 // Saves and redraws after every change to the data.
@@ -278,7 +415,7 @@ function accountSheet(id) {
       M.setAmounts(store.state, id, { available, balance }, now());
     } else {
       M.addAccount(store.state, { name, available, balance, tile: form.get('tile') }, now());
-      Object.assign(ui, { tab: 'accounts', account: null, page: null });
+      selectTab('accounts');
     }
     closeSheet();
     commit(account ? 'Saved' : 'Account added');
@@ -292,11 +429,11 @@ function menuSheet(id) {
   openSheet(account.name, `<ul class="list">${item('edit', link.secret ? 'Change picture' : 'Edit')}${item('up', 'Move up', at > 0)}${item('down', 'Move down', at < shown.length - 1)}${item('hide', '<span>Hide<small>Leaves the list and the total; show it again under More</small></span>')}</ul>`);
 }
 
-function goalSheet(id) {
+function goalSheet(id, accountId = null) {
   const { state } = store;
   const goal = state.goals.find((g) => g.id === id);
   if (!state.accounts.length) return toast('Add an account first');
-  const chosen = goal ? goal.accountId : null;
+  const chosen = goal ? goal.accountId : accountId;
   const options = state.accounts.map((a) => `<option value="${esc(a.id)}" ${a.id === chosen ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
   openSheet(goal ? 'Edit goal' : 'New goal', `
     <label class="field"><span>Account</span><select name="account"><option value="">Choose an account</option>${options}</select></label>
@@ -377,9 +514,8 @@ function importData() {
       const next = M.importJson(await input.files[0].text());
       const replace = () => {
         store.state = next;
-        ui.account = null;
         commit('Imported');
-        link.n = 0; // the database's amounts go over the imported ones
+        Object.assign(link, { n: 0, moves: [] }); // the database's amounts go over the imported ones
         refresh({ quiet: true });
       };
       if (!store.state.accounts.length) return replace();
@@ -399,18 +535,24 @@ async function refresh({ quiet = false } = {}) {
   }
   if (refreshing) return;
   refreshing = true;
-  $('#pull').classList.add('busy');
+  if (!store.state.accounts.length) render();
+  setBusy(true);
   const { secret } = link;
   try {
+    if (store.movesLost) Object.assign(link, { n: 0, moves: [] });
     const vault = await openVault(secret);
     const { last, snapshots } = await fetchSnapshots(vault, link.n);
+    const counts = snapshots.findLast((s) => s.moves)?.moves;
+    const { taken, moves } = counts ? await fetchMoves(vault, counts, link.moves) : { taken: link.moves, moves: [] };
     if (secret !== link.secret) return; // another link was pasted meanwhile
     if (link.changed) M.unlinkAccounts(store.state);
+    M.applyMoves(store.state, moves);
     const changed = M.applySnapshots(store.state, snapshots, now());
-    Object.assign(link, { n: last, checkedAt: now(), changed: false });
+    Object.assign(link, { n: last, moves: taken, checkedAt: now(), changed: false });
     // The amounts first: if the app stops in between, the same rows simply come again.
-    if (!quiet || snapshots.length) commit(quiet ? '' : changed ? `${plural(changed, 'account')} changed` : 'No changes');
-    link.save();
+    if (!quiet || snapshots.length) commit(quiet ? '' : changed ? `${plural(changed, 'account')} changed` : moves.length ? 'New movements' : 'No changes');
+    // Not saved (storage full): then the same rows come again next time.
+    if (store.saved) { link.save(); store.movesLost = false; }
     const icon = snapshots.findLast((s) => s.icon !== undefined)?.icon;
     if (icon !== undefined) keepIcon(icon);
     findAddress(vault).then((found) => found && secret === link.secret && reloadForIcon());
@@ -420,8 +562,9 @@ async function refresh({ quiet = false } = {}) {
     toast(error instanceof Offline ? `${error.message}${since}` : error.message);
   } finally {
     refreshing = false;
-    $('#pull').classList.remove('busy');
+    setBusy(false);
     setPull(0);
+    if (!store.state.accounts.length) render();
     if (secret !== link.secret && link.secret) refresh({ quiet });
   }
 }
@@ -452,7 +595,10 @@ addEventListener('scroll', () => { lastMove = Date.now(); }, { passive: true, ca
 const updates = SINGLE ? null : startUpdates({
   isBusy: () => sheet.open || touching || refreshing || Date.now() - lastMove < 600
     || [...document.querySelectorAll('input:not([type=radio])')].some((input) => input.value || input === document.activeElement),
-  getPlace: () => ({ ...ui, scroll: $('#main').scrollTop }),
+  getPlace: () => ({
+    tab: stack.tab,
+    stacks: Object.fromEntries(Object.entries(stack.all()).map(([name, views]) => [name, views.map(({ name: screen, id, part, entry, range, el }) => ({ name: screen, id, part, entry, range, scroll: el.querySelector('.scroll')?.scrollTop ?? 0 }))])),
+  }),
 });
 
 async function checkForUpdate() {
@@ -469,48 +615,72 @@ async function checkForUpdate() {
 // ---- Pull to refresh ----
 
 const PULL = 64;
-function setPull(height, turn = 0) {
-  const pull = $('#pull');
-  if (!pull.firstChild) pull.innerHTML = '<div class="spin"></div>';
-  pull.style.height = `${height}px`;
-  pull.firstChild.style.transform = `rotate(${turn}deg)`;
+const setBusy = (on) => { for (const pull of document.querySelectorAll('.pull')) pull.classList.toggle('busy', on); };
+function setPull(height, pulls = document.querySelectorAll('.pull')) {
+  for (const pull of pulls) {
+    pull.style.height = `${height}px`;
+    pull.firstElementChild.style.opacity = Math.min(1, height / (PULL * 0.8));
+    pull.firstElementChild.style.transform = height && !refreshing ? `rotate(${Math.round(height / 12) * 45}deg)` : '';
+  }
 }
-function bindPull() {
-  const main = $('#main');
+function bindPull(view) {
+  if (view.name !== 'accounts' && view.name !== 'moves' && view.name !== 'account') return;
+  const scroller = view.el.querySelector('.scroll'), pull = [view.el.querySelector('.pull')];
   let startY = null, startX = 0, height = 0;
-  main.addEventListener('touchstart', (e) => {
-    startY = e.touches.length === 1 && main.scrollTop <= 0 && ui.tab === 'accounts' && !ui.account && !refreshing ? e.touches[0].clientY : null;
+  scroller.addEventListener('touchstart', (e) => {
     startX = e.touches[0].clientX;
+    startY = e.touches.length === 1 && scroller.scrollTop <= 0 && startX > 24 && !refreshing && !e.target.closest('.chart') ? e.touches[0].clientY : null;
     height = 0;
   }, { passive: true });
-  main.addEventListener('touchmove', (e) => {
+  scroller.addEventListener('touchmove', (e) => {
     if (startY === null) return;
     const dy = e.touches[0].clientY - startY;
     if (!height && (dy <= 0 || Math.abs(e.touches[0].clientX - startX) > dy)) { if (dy < -4) startY = null; return; }
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     height = Math.max(0.01, Math.min(96, dy * 0.45));
-    setPull(height, height * 4);
+    setPull(height, pull);
   }, { passive: false });
   const end = () => {
     if (startY === null) return;
     startY = null;
-    if (height >= PULL * 0.8) { setPull(PULL); refresh(); } else setPull(0);
+    if (height >= PULL * 0.8) { setPull(PULL, pull); refresh(); } else setPull(0);
   };
-  main.addEventListener('touchend', end);
-  main.addEventListener('touchcancel', end);
+  scroller.addEventListener('touchend', end);
+  scroller.addEventListener('touchcancel', end);
 }
 
 // ---- Taps ----
 
 const ACTIONS = {
-  tab: (id) => go(id),
-  back: () => go(ui.tab),
-  detail: (id) => go(ui.tab, id),
-  goals: () => go('more', null, 'goals'),
+  tab: selectTab,
+  back: () => stack.back(),
+  detail: (id) => open({ name: 'account', id, part: 'past' }),
+  movement: (key) => { const [id, entry] = key.split('|'); open({ name: 'movement', id, entry }); },
+  goals: () => open({ name: 'goals' }),
+  part: (id, button) => {
+    const view = stack.top();
+    if (view.part === id) return;
+    Object.assign(view, { part: id, query: null });
+    chooseSeg(button);
+    view.el.querySelector('.scroll').scrollTop = 0;
+    const seg = button.parentElement;
+    draw(view);
+    // The control that was touched stays, so its thumb can slide.
+    view.el.querySelector('.under .seg').replaceWith(seg);
+  },
+  range: (id, button) => { const view = stack.top(); view.range = id; chooseSeg(button); const seg = button.parentElement; draw(view); view.el.querySelector('.chart + .seg')?.replaceWith(seg); },
+  way: (id, button) => { const view = stack.top(); view.query.way = id; chooseSeg(button); redrawBody(view); },
+  search: () => {
+    const view = stack.top();
+    view.query = view.query ? null : { text: '', way: 'all', range: 'all' };
+    draw(view);
+    view.el.querySelector('[name=search]')?.focus({ preventScroll: true });
+  },
   menu: menuSheet,
   add: () => accountSheet(null),
   edit: accountSheet,
-  goal: goalSheet,
+  goal: (id) => goalSheet(id),
+  'new-goal': (id) => goalSheet(null, id || null),
   initials: initialsSheet,
   hidden: hiddenSheet,
   update: checkForUpdate,
@@ -550,6 +720,15 @@ document.addEventListener('click', (event) => {
   // Redrawing replaced the switch that was tapped; give the focus back to its successor.
   if (act === 'hide-amounts' && !document.contains(button)) document.querySelector('[role=switch], [data-do="hide-amounts"]')?.focus({ preventScroll: true });
 });
+$('#screens').addEventListener('input', ({ target }) => {
+  const view = stack.top();
+  if (!view.query) return;
+  if (target.name === 'search') view.query.text = target.value;
+  else if (target.name === 'range') view.query.range = target.value;
+  view.el.querySelector('.scroll').scrollTop = 0;
+  redrawBody(view);
+});
+$('#screens').addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.target.name === 'search') event.target.blur(); });
 sheet.addEventListener('submit', (event) => {
   event.preventDefault();
   onSubmit?.(new FormData(event.target));
@@ -560,10 +739,14 @@ fitScreen(STANDALONE);
 addEventListener('resize', () => setTimeout(() => { const line = $('#screen-line'); if (line) line.textContent = screenLine(STANDALONE); }, 50));
 
 const place = SINGLE ? null : takePlace();
-if (place && Object.hasOwn(TABS, place.tab)) Object.assign(ui, { tab: place.tab, account: place.account, page: place.page });
+for (const [name, views] of Object.entries(place?.stacks ?? {})) {
+  if (!Object.hasOwn(TABS, name)) continue;
+  stack.all()[name][0].scroll = views[0]?.scroll;
+  for (const view of views.slice(1)) if (['account', 'movement', 'goals'].includes(view.name)) stack.add(view, name);
+}
+if (place && Object.hasOwn(TABS, place.tab)) stack.select(place.tab);
 render();
-if (place) $('#main').scrollTop = place.scroll;
-bindPull();
+drawTabs();
 if (!SINGLE) {
   prepareIcon(link, STANDALONE);
   showIcon();

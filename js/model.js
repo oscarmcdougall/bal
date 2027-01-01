@@ -1,4 +1,6 @@
 // The app's data and every change to it. Pure: no storage, no page.
+import { checkMoves } from './moves.js';
+
 export const SCHEMA = 1;
 export const TILES = ['figure', 'lock', 'coin', 'sprout', 'house', 'island', 'steps', 'moon'];
 
@@ -10,6 +12,7 @@ export function emptyState() {
     schema: SCHEMA,
     accounts: [],
     changes: [],
+    moves: [],
     goals: [],
     settings: { hideAmounts: false, initials: '' },
   };
@@ -35,7 +38,9 @@ export function setAmounts(state, id, { available, balance }, at) {
 }
 
 export function removeAccount(state, id) {
+  const { sourceId } = findAccount(state, id);
   state.accounts = state.accounts.filter((a) => a.id !== id);
+  if (sourceId) state.moves = state.moves.filter((m) => m.account !== sourceId);
   state.changes = state.changes.filter((c) => c.accountId !== id);
   for (const goal of state.goals) if (goal.accountId === id) goal.accountId = null;
 }
@@ -66,40 +71,9 @@ export function totals(state) {
   };
 }
 
-const byTime = (a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
-
-export const accountSeries = (state, id) =>
-  state.changes.filter((c) => c.accountId === id).sort(byTime).map((c) => ({ at: c.at, value: c.balance }));
-
-// The total after each moment something changed, over the accounts that count now.
-export function totalSeries(state) {
-  const { currency } = totals(state);
-  const ids = new Set(visibleAccounts(state).filter((a) => a.currency === currency).map((a) => a.id));
-  const latest = new Map();
-  const points = [];
-  for (const change of state.changes.filter((c) => ids.has(c.accountId)).sort(byTime)) {
-    latest.set(change.accountId, change.balance);
-    const value = [...latest.values()].reduce((sum, v) => sum + v, 0);
-    const last = points[points.length - 1];
-    if (last?.at === change.at) last.value = value;
-    else points.push({ at: change.at, value });
-  }
-  return points;
-}
-
-// Newest first, each with the amounts before it (null for an account's first value).
-export function changeList(state, accountId = null) {
-  const before = new Map();
-  const ids = new Set(accountId ? [accountId] : visibleAccounts(state).map((a) => a.id));
-  return state.changes.filter((c) => ids.has(c.accountId)).sort(byTime).map((change) => {
-    const previous = before.get(change.accountId) ?? null;
-    before.set(change.accountId, change);
-    return { ...change, previous };
-  }).reverse();
-}
-
 // Another link may mean another database: its accounts are then found again by id or name.
 export function unlinkAccounts(state) {
+  state.moves = [];
   for (const account of state.accounts) { account.sourceId = null; delete account.remoteHidden; }
 }
 
@@ -135,6 +109,14 @@ export function applySnapshots(state, snapshots, now) {
   // An amount entered by hand after the database's latest one is overruled now, not in the past.
   for (const account of touched) if (amounts(newest(account.id)) !== amounts(account)) record(account, now);
   return [...touched].filter((a) => before.get(a.id) !== amounts(a)).length;
+}
+
+// Takes in movements from the database. Returns how many were new.
+export function applyMoves(state, moves) {
+  const known = new Set(state.moves.map((m) => m.id));
+  const fresh = moves.filter((m) => !known.has(m.id) && known.add(m.id));
+  if (fresh.length) state.moves = [...state.moves, ...fresh];
+  return fresh.length;
 }
 
 export function goalProgress(state, goal, now = new Date()) {
@@ -187,6 +169,7 @@ export function importJson(text) {
     available: cents(c.available, 'an amount'),
     balance: cents(c.balance, 'an amount'),
   }));
+  try { state.moves = checkMoves(raw.moves ?? []); } catch { bad('a movement in it is wrong'); }
   state.goals = (Array.isArray(raw.goals) ? raw.goals : []).map((g) => ({
     id: str(g?.id, 'a goal id'),
     name: str(g.name, 'a goal name'),

@@ -5,6 +5,7 @@ import { openVault } from './vault.js';
 import { openLink, prepareIcon } from './link.js';
 import { openStore } from './store.js';
 import { tileSvg, TILE_NAMES, ICON } from './art.js';
+import { showIcon, keepIcon } from './icon.js';
 import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
 import { fitScreen } from './viewport.js';
@@ -407,6 +408,8 @@ async function refresh({ quiet = false } = {}) {
     // The amounts first: if the app stops in between, the same rows simply come again.
     if (!quiet || snapshots.length) commit(quiet ? '' : changed ? `${plural(changed, 'account')} changed` : 'No changes');
     link.save();
+    const icon = snapshots.findLast((s) => s.icon !== undefined)?.icon;
+    if (icon !== undefined && await keepIcon(icon)) reloadForIcon();
   } catch (error) {
     if (secret !== link.secret) return;
     const since = link.checkedAt ? ` Amounts as of ${when(link.checkedAt)}.` : '';
@@ -419,8 +422,20 @@ async function refresh({ quiet = false } = {}) {
   }
 }
 
+// Safari collects a page's icons while it loads. So after the first fetch of a picture the page loads once more, with it.
+// An icon that is already on the Home Screen never changes: it has to be added again.
+async function reloadForIcon() {
+  if (STANDALONE || !navigator.serviceWorker) return;
+  await navigator.serviceWorker.ready;
+  for (let i = 0; i < 20 && !navigator.serviceWorker.controller; i++) await new Promise((done) => setTimeout(done, 100));
+  if (sheet.open) return;
+  try { sessionStorage.setItem('bal.icon-new', '1'); } catch { return; }
+  location.reload();
+}
+
 function connect(secret) {
   if (!link.connect(secret)) return;
+  keepIcon(null);
   prepareIcon(link, STANDALONE);
   render();
   refresh();
@@ -501,6 +516,7 @@ const ACTIONS = {
   'refresh-now': () => { closeSheet(); refresh(); },
   disconnect: () => confirmSheet('Disconnect?', 'The amounts stay as they are now and you change them by hand. To connect again you need the private link.', 'Disconnect', () => {
     link.disconnect();
+    keepIcon(null);
     history.replaceState(null, '', location.pathname + location.search);
     prepareIcon(link, STANDALONE);
     commit('Disconnected');
@@ -547,6 +563,13 @@ if (place) $('#main').scrollTop = place.scroll;
 bindPull();
 if (!SINGLE) {
   prepareIcon(link, STANDALONE);
+  showIcon();
+  try {
+    if (sessionStorage.getItem('bal.icon-new')) {
+      sessionStorage.removeItem('bal.icon-new');
+      toast('Your own icon is ready. You can add Bal to the Home Screen now.');
+    }
+  } catch { /* storage blocked */ }
   addEventListener('hashchange', () => connect(secretFrom(location.hash)));
   refresh({ quiet: true });
 }

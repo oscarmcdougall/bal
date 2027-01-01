@@ -1,7 +1,9 @@
 // Where amounts come from once the app has its private link: sealed snapshots from the database, opened here.
-// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt }] }, amounts in whole cents.
+// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt }], icon? }, amounts in whole
+// cents. icon is there only when it changed (and once in a while again): a data: address, or null for none.
 import { DATABASE } from './config.js';
 import { TILES } from './model.js';
+import { isIcon } from './icon.js';
 
 // "…/#k=<43 characters>", or only the key.
 export function secretFrom(text) {
@@ -11,7 +13,7 @@ export function secretFrom(text) {
 
 export class Offline extends Error {}
 
-// Everything newer than row `after`: { last, snapshots: [{ n, accounts }] }. Throws a sentence for the user, and then
+// Everything newer than row `after`: { last, snapshots: [{ n, accounts, icon? }] }. Throws a sentence for the user, and then
 // nothing of the answer is used.
 export async function fetchSnapshots(vault, after, fetcher = (...args) => fetch(...args)) {
   let response;
@@ -36,10 +38,17 @@ export async function fetchSnapshots(vault, after, fetcher = (...args) => fetch(
     previous = n;
     let value;
     try { value = await vault.open(n, ct); } catch { throw new Error('These amounts can’t be opened with your key. Nothing was changed.'); }
-    snapshots.push({ n, accounts: checkAccounts(value) });
+    snapshots.push({ n, ...checkSnapshot(value) });
   }
   if (previous !== body.last) throw new Error('Your database’s answer isn’t complete. Nothing was changed.');
   return { last: body.last, snapshots };
+}
+
+export function checkSnapshot(value) {
+  const accounts = checkAccounts(value);
+  if (value.icon === undefined) return { accounts };
+  if (value.icon !== null && !isIcon(value.icon)) throw new Error('The icon is wrong.');
+  return { accounts, icon: value.icon };
 }
 
 export function checkAccounts(value) {

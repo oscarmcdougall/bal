@@ -3,6 +3,7 @@
 import { secretFrom } from './sources.js';
 
 const KEY = 'bal.link';
+const FORMAT = 2; // of what is taken from a row; after a change every row is read again, which changes nothing that is known
 
 export function openLink(location, standalone = false) {
   const link = { secret: null, n: 0, checkedAt: null, changed: false, save, connect, disconnect };
@@ -10,11 +11,11 @@ export function openLink(location, standalone = false) {
   try {
     const kept = JSON.parse(localStorage.getItem(KEY));
     taken = kept?.taken ?? null;
-    if (secretFrom(kept?.secret ?? '') && Number.isSafeInteger(kept.n)) Object.assign(link, { secret: kept.secret, n: kept.n, checkedAt: kept.checkedAt ?? null, changed: kept.changed === true });
+    if (secretFrom(kept?.secret ?? '') && Number.isSafeInteger(kept.n)) Object.assign(link, { secret: kept.secret, n: kept.format === FORMAT ? kept.n : 0, checkedAt: kept.checkedAt ?? null, changed: kept.changed === true });
   } catch { /* storage blocked or unreadable: the address can still bring the link */ }
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ secret: link.secret, n: link.n, checkedAt: link.checkedAt, changed: link.changed, taken })); } catch { /* works until the app closes */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ secret: link.secret, n: link.n, checkedAt: link.checkedAt, changed: link.changed, taken, format: FORMAT })); } catch { /* works until the app closes */ }
   }
   // Returns whether this is another link than before.
   function connect(secret) {

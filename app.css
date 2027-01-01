@@ -4,8 +4,8 @@
 
 :root {
   --ground: #000; --surface: #171b1a; --raised: #2a302e; --circle: #3c4645; --bar: #1a1a1a;
-  --mint: #1ae480; --white: #fff; --soft: #c4cac8; --quiet: #8c908f; --line: #2b302f; --hair: #2a2a2a; --hair2: #383838; --grey: #bcbcbc; --pink: #ffb3ac;
-  --top: max(env(safe-area-inset-top, 0px), 12px); --bottom: max(env(safe-area-inset-bottom, 0px), 6px); --px: 1px; --short: 0px; --lift: 0px;
+  --mint: #1ae480; --white: #fff; --soft: #c4cac8; --quiet: #8c908f; --line: #2b302f; --hair: #2a2a2a; --hair2: #383838; --hair3: #404040; --grey: #bcbcbc; --pink: #ffb3ac;
+  --top: max(env(safe-area-inset-top, 0px), 12px); --bottom: max(env(safe-area-inset-bottom, 0px), 6px); --px: 1px; --px1: 1px; --short: 0px; --lift: 0px;
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
@@ -34,17 +34,22 @@ h1, h2, h3 { font-weight: 600; }
 .away { visibility: hidden; }
 .shade { position: absolute; inset: 0; background: rgb(0 0 0 / .35); opacity: 0; pointer-events: none; }
 .head { flex: none; position: relative; z-index: 1; }
-.bar { position: relative; background: var(--surface); }
+.bar { position: relative; background: var(--bar); }
+.v-accounts .bar, .v-account .bar, .v-accounts .large-title, .v-accounts .large-title::before { background: var(--surface); }
 .bar h1:focus { outline: 0; }
 .bar.big { height: calc(var(--top) + 39px); }
 /* For VoiceOver only: the large title is what is seen. */
 .bar.big h1 { opacity: 0; }
 /* The large title scrolls away under the bar by itself. What is pulled down shows the bar's colour above it. */
-.large-title { position: relative; height: 52px; background: var(--surface); }
-.large-title::before { content: ""; position: absolute; inset: auto 0 100%; height: 60vh; background: var(--surface); }
+.large-title { position: relative; height: 52px; background: var(--bar); }
+.large-title::before { content: ""; position: absolute; inset: auto 0 100%; height: 60vh; background: var(--bar); }
+/* Lines that take no room, so that rows stay where they are also where a browser rounds borders up. */
+.v-cards .large-title::after, .v-moves .large-title::after, .lines > li::before, .lines::after, .grid button::after, .grid li:nth-child(odd) button::before, .bank-cards > li::after, .wallet::before, .block > li + li::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; height: var(--px1); background: var(--hair3); }
 .large-title p { position: absolute; left: 16px; right: 16px; bottom: 6.3px; font: 580 35px/46px Title, Futura, sans-serif; letter-spacing: -.45px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar.small { height: calc(var(--top) + 118px / 3); border-bottom: var(--px) solid var(--hair); }
 .bar h1 { position: absolute; left: 96px; right: 96px; top: calc(var(--top) + 4.7px); font: 550 18px/25px Title, Futura, sans-serif; letter-spacing: -.8px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screen:not(.v-account) .bar.small h1 { top: calc(var(--top) + 3.8px); letter-spacing: -.5px; }
 .actions { position: absolute; right: 16px; top: calc(var(--top) - 5px); height: 44px; display: flex; align-items: center; }
 .bar.small .actions { right: 10.5px; top: calc(var(--top) - 5px); }
 .round { width: 44px; height: 44px; display: grid; place-items: center; color: var(--mint); border-radius: 50%; }
@@ -138,8 +143,6 @@ nav .i { overflow: visible; }
 .list { list-style: none; padding: 0; background: var(--bar); border-bottom: var(--px) solid var(--hair2); }
 .list > li { position: relative; }
 .list > li + li::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; border-top: var(--px) solid var(--hair2); }
-/* On a tab: in blocks, as the accounts */
-.view.pad .list { margin-bottom: 12.1px; border: 0; border-radius: 17px; background: var(--surface); overflow: hidden; }
 .row { display: flex; align-items: center; gap: 12.5px; width: 100%; min-height: calc(182px / 3); padding: 8px 17px 8px 16px; font-size: 17px; line-height: 21px; text-align: left; }
 .row > span { min-width: 0; }
 .row .grow { flex: 1; overflow-wrap: anywhere; }
@@ -148,14 +151,73 @@ nav .i { overflow: visible; }
 .step { flex: none; width: 44px; height: 44px; margin: -3px -7px; display: grid; place-items: center; color: var(--mint); }
 .step:disabled { color: #59615f; cursor: default; }
 .tap { flex: none; padding: 7px 0; }
-.switch { display: block; flex: none; width: 51px; height: 31px; border-radius: 16px; background: #4a5250; position: relative; transition: background .2s; }
+.switch { display: block; flex: none; width: 51px; height: 31px; border-radius: 16px; background: #525254; position: relative; transition: background .2s; }
 .switch::before { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; transition: translate .2s; }
-.switch::after { content: ""; position: absolute; right: 9px; top: 10px; width: 9px; height: 9px; border: 1.5px solid #fff; border-radius: 50%; }
 [aria-checked=true] .switch { background: #178a50; }
 [aria-checked=true] .switch::before { translate: 20px 0; }
-[aria-checked=true] .switch::after { left: 13px; right: auto; width: 0; height: 11px; border-width: 0 0 0 2px; border-radius: 0; }
 
+/* More, and what lies behind it: lines without small print are lower */
+.lines { position: relative; list-style: none; padding: 0; margin: 15.67px 0 0; background: var(--bar); }
+.lines > li { position: relative; }
+.lines > li::before { top: 0; bottom: auto; height: var(--px); }
+.lines::after { height: var(--px); bottom: calc(-1 * var(--px)); }
+.lines .row { min-height: calc(130px / 3); padding: 0 16px; gap: 0; letter-spacing: .08px; }
+.lines .row > .i:first-child { flex: none; margin: 0 17.3px 0 2.4px; color: var(--mint); stroke-width: 1.9; }
+.lines .row > .grow, .lines .row > .end { padding-top: 1.6px; }
+.lines .row:has(small) { min-height: calc(182px / 3); }
+.row > .i:last-child { flex: none; width: 23px; height: 23px; margin: 0 -6.8px 0 4.5px; color: #404040; stroke-width: 2; }
+.row > .i.out { width: 24px; height: 24px; margin-right: 2px; stroke-width: 2.1; }
+.v-more .large-title p { letter-spacing: 1px; margin-left: -.8px; }
+.v-moves .large-title p { letter-spacing: -.2px; }
 
+/* Pay & Transfer */
+.grid { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.grid button { position: relative; display: flex; flex-direction: column; width: 100%; height: calc(377.6px / 3); padding: 63px 0 0 16px; text-align: left; background: var(--bar); font-size: 17px; font-weight: 600; line-height: 21px; letter-spacing: .12px; }
+.grid li:nth-child(odd) button::before { left: auto; top: 0; width: var(--px1); height: auto; }
+.grid small { display: block; margin-top: 1.3px; font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: .04px; color: var(--grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid .i { position: absolute; left: 18.2px; top: 24.8px; color: var(--mint); }
+
+/* Cards */
+.bank-cards { list-style: none; padding: 0; background: var(--bar); }
+.bank-cards > li { position: relative; }
+.bank-card { display: flex; align-items: center; width: 100%; height: calc(286px / 3); padding: 0 16px; text-align: left; }
+.bank-card:has(small) { height: calc(289px / 3); }
+.art { position: relative; flex: none; display: grid; place-items: center; width: 100px; height: 63.5px; border-radius: 3.5px; background: #000; color: var(--mint); overflow: hidden; }
+.art .i { stroke-width: 1.6; }
+.bank-card .art { --edge: #2b2b2b; }
+.bank-card .art:has(.i) { --edge: transparent; }
+.art > svg:not(.i) { display: block; width: 100%; height: 100%; }
+.art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .67px var(--edge, #262626); }
+.bank-card .text { flex: 1; min-width: 0; margin-left: 16px; padding-top: 1.2px; }
+.bank-card:has(small) .text { padding-top: 2.8px; }
+.bank-card .text > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bank-card b { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: .08px; }
+.bank-card .text > span { margin-top: 2.2px; font-size: 17px; line-height: 22px; color: #c8c8c8; }
+.bank-card .text > small { margin-top: .6px; font-size: 12px; line-height: 20px; color: #c8c8c8; }
+.bank-card > .i { flex: none; width: 23px; height: 23px; margin-right: -6.8px; color: #404040; stroke-width: 2; }
+.wallet { position: relative; display: flex; align-items: center; gap: 8.6px; height: calc(133px / 3); margin: -4px 0 0 132px; font-size: 13px; color: var(--grey); }
+.wallet::before { top: 0; bottom: auto; }
+.wallet .i { flex: none; color: var(--mint); stroke-width: 1.2; }
+
+/* One card */
+.card-page { padding: 23.4px 16px 37px; }
+.art.large { width: 344.5px; max-width: 100%; height: auto; aspect-ratio: 344.5 / 217.5; margin: 0 auto; border-radius: 12px; }
+.card-page h2 { margin: 29.5px 16.3px 10.5px; font-size: 12px; line-height: 10px; font-weight: 400; text-transform: uppercase; color: #cfcfcf; }
+.block { list-style: none; padding: 0; background: var(--bar); border-radius: 10px; overflow: hidden; }
+.block > li { position: relative; margin-left: 16px; }
+.block > li + li::before { top: 0; bottom: auto; }
+.block .row { position: relative; height: calc(193px / 3); padding: 0 16px 0 0; gap: 0; }
+.block .row > span:not(.switch) { padding-top: 1.6px; letter-spacing: .06px; }
+.block .row:has(small) > .grow { padding-top: 3.8px; }
+.block .row small { margin-top: 1px; font-size: 13px; letter-spacing: .09px; }
+.block .row:not(:has(small)) { min-height: 0; height: calc(144px / 3); }
+.block.plain .row { height: calc(139px / 3); }
+.block .end { color: #ccc; }
+.block .end + .i { margin-left: 1.5px; }
+.block .row > .i:first-child { flex: none; margin-right: 16.2px; color: var(--mint); }
+.block .switch { margin-right: -2.1px; }
+.card-page > p { padding: 9px 24px 0 16px; font-size: 13px; letter-spacing: .08px; line-height: 18.15px; color: #cfcfcf; }
+.card-page > p button { color: var(--mint); }
 
 /* Buttons and sheet */
 .main, .danger { display: block; width: 100%; min-height: 50px; border-radius: 25px; font-weight: 600; text-align: center; }

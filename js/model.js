@@ -14,6 +14,7 @@ export function emptyState() {
     changes: [],
     moves: [],
     goals: [],
+    cards: [],
     settings: { hideAmounts: false, initials: '' },
   };
 }
@@ -60,6 +61,7 @@ export function moveAccount(state, id, step) {
 // Another link may mean another database: its accounts are then found again by id or name.
 export function unlinkAccounts(state) {
   state.moves = [];
+  state.cards = [];
   for (const account of state.accounts) { account.sourceId = null; delete account.remoteHidden; }
 }
 
@@ -92,6 +94,7 @@ export function applySnapshots(state, snapshots, now) {
       touched.add(account);
     }
   }
+  state.cards = snapshots.findLast((s) => s.cards)?.cards ?? state.cards;
   // An amount entered by hand after the database's latest one is overruled now, not in the past.
   for (const account of touched) if (amounts(newest(account.id)) !== amounts(account)) record(account, now);
   return [...touched].filter((a) => before.get(a.id) !== amounts(a)).length;
@@ -103,6 +106,23 @@ export function applyMoves(state, moves) {
   const fresh = moves.filter((m) => !known.has(m.id) && known.add(m.id));
   if (fresh.length) state.moves = [...state.moves, ...fresh];
   return fresh.length;
+}
+
+// The owner's cards, only to look at: { id, name, digits: the last four, expires: 'MM/YY', kind, wallet?, links: [{ label, account }] }, account being the database's
+// id of an account or null for none.
+export const CARD_KINDS = ['eftpos', 'debit'];
+export function checkCards(list) {
+  const wrong = (what) => { throw new Error(`The cards are wrong: ${what}.`); };
+  const text = (v, what) => (typeof v === 'string' && v.trim() && v.length <= 60 ? v : wrong(`${what} is missing or too long`));
+  if (!Array.isArray(list)) wrong('no list');
+  return list.map((c) => ({
+    id: text(c?.id, 'an id'), name: text(c.name, 'a name'),
+    digits: /^\d{4}$/.test(c.digits) ? c.digits : wrong('only the last four digits belong here'),
+    expires: /^(0[1-9]|1[0-2])\/\d\d$/.test(c.expires) ? c.expires : wrong('the month it expires is missing'),
+    kind: CARD_KINDS.includes(c.kind) ? c.kind : wrong('an unknown kind'),
+    ...(c.wallet !== undefined && { wallet: text(c.wallet, 'the wallet line') }),
+    links: (Array.isArray(c.links) ? c.links : wrong('no linked accounts')).map((l) => ({ label: text(l?.label, 'a label'), account: l.account === null ? null : typeof l.account === 'string' && l.account.length <= 200 ? l.account : wrong('a linked account') })),
+  }));
 }
 
 export const exportJson = (state) => JSON.stringify({ app: 'bal', ...state }, null, 2);
@@ -151,6 +171,7 @@ export function importJson(text) {
     ...(Number.isSafeInteger(g.start) && { start: g.start }),
     ...(/^\d{4}-\d{2}-\d{2}$/.test(g.since) && !Number.isNaN(Date.parse(g.since)) && { since: g.since }),
   }));
+  try { state.cards = checkCards(raw.cards ?? []); } catch { bad('a card in it is wrong'); }
   const s = raw.settings ?? {};
   state.settings.hideAmounts = s.hideAmounts === true;
   if (typeof s.initials === 'string') state.settings.initials = s.initials.slice(0, 3);

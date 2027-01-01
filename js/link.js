@@ -4,7 +4,7 @@
 import { secretFrom } from './sources.js';
 
 const KEY = 'bal.link';
-const FORMAT = 4; // of what is taken from a row; after a change every row is read again, which changes nothing that is known
+const FORMAT = 5; // of what is taken from a row; after a change every row is read again, which changes nothing that is known
 
 export function openLink(location, standalone = false) {
   const link = { secret: null, n: 0, moves: [], checkedAt: null, changed: false, save, connect, disconnect };

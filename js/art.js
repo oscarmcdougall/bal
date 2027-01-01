@@ -26,6 +26,8 @@ const icon = (body, size = 24) => `<svg class="i" width="${size}" height="${size
 // Eight spokes; the brightest goes round clockwise and the ones behind it fade.
 export const SPINNER = `<svg class="spinner" viewBox="0 0 35 35" aria-hidden="true">${[1, .72, .55, .4, .27, .27, .27, .27].map((o, i) => `<rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="${o}" transform="rotate(${45 - i * 45} 17.5 17.5)"/>`).join('')}</svg>`;
 
+const DOLLAR = '<path stroke-width="1.7" d="M14.7 9.5Q14.3 8 12.1 8T9.5 9.9Q9.5 11.4 12.1 11.9T14.8 13.9Q14.8 15.8 12.1 15.8T9.3 14.1M12.1 6.8V8M12.1 15.8V17"/>';
+
 export const ICON = {
   // Four squares, the first with a round corner and the last with its corner taken out; and a bell.
   squares: icon('<path d="M2.85 10H10V2.85H4.9Q2.85 2.85 2.85 4.9zM14 2.85H21.15V10H14zM2.85 14H10V21.15H2.85zM21.15 20.1V14H14V21.15H20.1"/>'),
@@ -42,4 +44,33 @@ export const ICON = {
   back: icon('<path d="M22.2 12.35H3.6M11.1 4.85l-7.5 7.5 7.5 7.5"/>'),
   search: icon('<circle cx="9.5" cy="9" r="7"/><path d="m14.6 14 8 8"/>'),
   chevron: icon('<path d="m9 5 7 7-7 7"/>', 18),
+  // More
+  messages: icon('<path d="M21.95 18.7V3.65H3.6Q1.75 3.65 1.75 5.5V19.85H20.7M2.2 5.2 11.85 12.7 21.9 5.2"/>'),
+  apply: icon('<path d="M21.95 19.5V2.35H3.6Q1.75 2.35 1.75 4.2V20.65H20.7M6.5 11.65H16.8M11.65 6.6V16.7"/>'),
+  payees: icon('<circle cx="11.8" cy="6.55" r="4"/><path d="M3.7 21.9V19.2Q3.7 14.75 8.2 14.75H19.75V21.9"/>'),
+  settings: icon('<path d="M21.61 10.09A2 2 0 0 1 21.61 13.91A2 2 0 0 0 20.15 17.44A2 2 0 0 1 17.44 20.15A2 2 0 0 0 13.91 21.61A2 2 0 0 1 10.09 21.61A2 2 0 0 0 6.56 20.15A2 2 0 0 1 3.85 17.44A2 2 0 0 0 2.39 13.91A2 2 0 0 1 2.39 10.09A2 2 0 0 0 3.85 6.56A2 2 0 0 1 6.56 3.85A2 2 0 0 0 10.09 2.39A2 2 0 0 1 13.91 2.39A2 2 0 0 0 17.44 3.85A2 2 0 0 1 20.15 6.56A2 2 0 0 0 21.61 10.09z"/><circle cx="12" cy="12" r="2.9"/>'),
+  calculators: icon('<path d="M21.95 20.5V1.15H3.6Q1.75 1.15 1.75 3V21.65H20.7M1.75 9.45H21.95M4.7 15.5H10.7M7.7 12.5V18.5M12.7 15.5H18.7"/>'),
+  out: icon('<path d="M11.9 6.1H5Q3.05 6.1 3.05 8V21.15H16.8M17.95 20.1V11.9M9.9 14.2 20.9 3.2M13.8 3.05H20.85V9.9"/>'),
+  // Pay & Transfer
+  payment: icon('<path d="M23.05 19.8V3.05H3.1Q1.15 3.05 1.15 5V21.15H22"/>' + DOLLAR),
+  tax: icon('<path d="M1.15 16V4.7Q1.15 2.75 3.1 2.75H23.05V19.6M22 20.85H8.1M1.5 22.8 5 18.9"/>' + DOLLAR + '<g fill="currentColor" stroke="none"><circle cx="1.2" cy="18.8" r="1.05"/><circle cx="5.1" cy="22.8" r="1.05"/></g>'),
+  future: icon('<path d="M20.9 20.7V3.75H4.7Q2.8 3.75 2.8 5.6V21.75H19.85M2.8 9.8H20.9M7.75.7V6.8M15.65.7V6.8"/>'),
+  debits: icon('<path d="M7.3 22V3.8Q7.3 1.9 9.2 1.9H17.1V22M7.3 12H3.3V22H20.3M17.1 8.8H21.1V20.9M10.2 5.7h4M10.2 9.8h4M10.2 13.8h4M10.2 17.8h4"/>'),
+  // A card's page
+  block: icon('<path d="M23 8.7V3.9H2.9Q1.08 3.9 1.08 5.7V19.9H12.1M5.3 11.7H10"/><circle cx="19.1" cy="15.8" r="3.9" fill="currentColor"/><path d="M16.3 15.8H21.9" stroke="var(--bar)" stroke-width="1.7"/>'),
+  pin: icon('<path d="M23.08 19V3.9H2.9Q1.08 3.9 1.08 5.7V19.9H22.04"/><path d="M5.1 12.3h14" stroke-dasharray="2 1.85" stroke-width="1.9"/>'),
+  bin: icon('<path d="M2.1 6.5H22.3M7.5 6.5V4.6Q7.5 2.5 9.6 2.5H17V6.5M19.1 21V6.5M5.1 6.5V22.3H17.9M10 10.8v7.6M14 10.8v7.6"/>'),
+  tick: '<svg class="i" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 1.65A6.95 6.95 0 1 0 15.1 7.65M5.7 7.25 8 9.35 15 2.55"/></svg>',
+  plus: '<svg class="i" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M0 9H18M9 0V18"/></svg>',
 };
+
+// The owner's cards, drawn: no name, mark or logo on them. kind: 'eftpos' (green) or 'debit' (grey, with a chip).
+const LOOK = { eftpos: [M, '#2E8653', '#268752', 'EFTPOS', 48.5], debit: ['#2b2b2b', '#1b1b1b', '#202020', 'DEBIT', 35.5] };
+export function cardSvg(kind, line = '') {
+  const [bright, corner, band, word, wide] = LOOK[kind] ?? LOOK.debit;
+  return `<svg viewBox="0 0 344.5 217.5" aria-hidden="true"><defs><linearGradient id="band-${kind}" gradientUnits="userSpaceOnUse" x1="0" y1="217.5" x2="0" y2="38"><stop stop-color="${band}" stop-opacity=".88"/><stop offset="1" stop-color="${band}" stop-opacity="0"/></linearGradient></defs>
+    <rect width="344.5" height="217.5" fill="#000"/><path d="M-9.5 217.5 170 38H282.7L206.5 114.2H188L90 217.5z" fill="url(#band-${kind})"/>
+    <path d="M55.8 217.5 133 140.3Q159 114.2 196 114.2H270.1L166.8 217.5z" fill="${bright}"/><path d="M270.1 114.2 373.4 217.5H166.8z" fill="#000"/><path d="M270.1 114.2H344.5V188.6z" fill="${corner}"/>
+    ${kind === 'debit' ? '<rect x="40.3" y="77" width="45.7" height="34.8" rx="4" fill="#b9b9b9"/><path d="M40.3 88.6H56V100.2H40.3M56 77V111.8M71 77V88.6H86M71 111.8V100.2H86M71 88.6V100.2" fill="none" stroke="#7d7d7d" stroke-width="2"/>' : ''}
+    <text x="63.1" y="35.2" text-anchor="middle" textLength="${wide}" font-family="Title, Futura, sans-serif" font-weight="500" font-size="13.5" fill="#fff">${word}</text>${line}</svg>`;
+}

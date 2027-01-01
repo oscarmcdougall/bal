@@ -1,8 +1,8 @@
 // Where amounts come from once the app has its private link: sealed snapshots from the database, opened here.
-// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt }], icon?, initials?, moves? }, amounts in whole
+// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt }], icon?, initials?, cards?, moves? }, amounts in whole
 // cents. moves counts the rows of each book with movements (js/moves.js), which are rows of their own in the same table. icon is there only when it changed (and once in a while again): a data: address, or null for none.
 import { DATABASE } from './config.js';
-import { TILES } from './model.js';
+import { TILES, checkCards } from './model.js';
 import { isIcon } from './icon.js';
 import { checkMoves } from './moves.js';
 
@@ -72,6 +72,7 @@ export function checkSnapshot(value) {
     if (value.initials !== null && !isInitials(value.initials)) throw new Error('The initials are wrong.');
     out.initials = value.initials;
   }
+  if (value.cards !== undefined) out.cards = checkCards(value.cards);
   if (value.moves !== undefined) {
     if (!Array.isArray(value.moves) || !value.moves.every((n) => Number.isSafeInteger(n) && n > 0)) throw new Error('The count of movements is wrong.');
     out.moves = value.moves;

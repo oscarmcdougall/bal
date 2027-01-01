@@ -90,23 +90,23 @@ h1, h2, h3 { font-weight: 600; }
 .rows { position: relative; }
 .slot { position: absolute; left: 0; right: 0; contain: layout size; }
 .month { height: 100%; padding: 26px 16px 0; font-size: 13px; line-height: 16px; font-weight: 400; text-transform: uppercase; color: #f1f1f1; background: var(--ground); border-bottom: var(--px) solid var(--hair2); }
-.mv { position: relative; display: flex; align-items: flex-start; width: 100%; height: 100%; padding: 11.7px 17px 0 16px; text-align: left; background: var(--bar); }
+.mv { position: relative; display: flex; align-items: flex-start; width: 100%; height: 100%; padding: 11.7px 17px 0 16px; text-align: left; }
+.fold { position: relative; height: 100%; background: var(--bar); }
 .mv::after { content: ""; position: absolute; left: 16px; right: 0; bottom: 0; border-bottom: var(--px) solid var(--hair2); }
 .mv.last::after { left: 0; }
 .mv .l { flex: 1; min-width: 0; }
 .mv .r { flex: none; margin-left: 12.5px; text-align: right; }
 .mv .l > span, .mv .r > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 17px; line-height: 21px; }
-.mv .what { text-transform: uppercase; }
-.mv[aria-expanded=true] { height: auto; padding-bottom: 12px; background: none; }
-.mv[aria-expanded=true] .r { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
-.mv[aria-expanded=true] .what { white-space: normal; overflow-wrap: anywhere; line-height: 20.3px; }
-.mv[aria-expanded=true] .i { rotate: 90deg; translate: 1px; }
-.mv[aria-expanded=true]::after { right: 24.7px; background: var(--hair3); border: 0; height: var(--px); }
+.opened .mv { height: auto; padding-bottom: 12px; }
+.opened .mv .r { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+.opened .mv .what { white-space: normal; overflow-wrap: anywhere; line-height: 20.3px; }
+.opened .mv .i { rotate: 90deg; translate: 1px; }
+.opened .mv::after { left: 16px; right: 24.7px; background: var(--hair3); border: 0; height: var(--px); }
 /* An opened movement */
-.opened { background: var(--ground); position: relative; }
-.opened > p { position: relative; margin: 0 24.7px 0 16px; }
-.opened > p:not(:last-child)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--px1); background: var(--hair3); }
-.opened > .fact:has(+ .again)::after { height: var(--px) !important; }
+.opened { height: auto; background: var(--ground); }
+.drawer > p { position: relative; margin: 0 24.7px 0 16px; }
+.drawer > p:not(:last-child)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--px1); background: var(--hair3); }
+.drawer > .fact:has(+ .again)::after { height: var(--px) !important; }
 .fact { display: flex; justify-content: space-between; gap: 12px; height: 30.8px; font-size: 12px; line-height: 30.8px; letter-spacing: .1px; white-space: nowrap; }
 .fact span + span { color: #cfcfcf; overflow: hidden; text-overflow: ellipsis; }
 .again { height: 49.7px; padding-right: 1.2px; text-align: right; }
@@ -118,6 +118,17 @@ h1, h2, h3 { font-weight: 600; }
 .mv .i { flex: none; width: 23px; height: 23px; margin: -1px -7.4px 0 4.5px; color: #404040; stroke-width: 2; }
 .bar.small .actions .round:not(:last-child) { margin-right: -4.4px; }
 .bar.small .actions .round:not(:last-child) .i:not(.share) { width: 22px; height: 22px; }
+/* On its way, --p of it open: the drawer comes out from under the line, and the name gets its other lines. At 0 it looks as shut, at 1 as open. */
+.moving { height: 100%; overflow: hidden; background: rgb(calc(26 * (1 - var(--p))) calc(26 * (1 - var(--p))) calc(26 * (1 - var(--p)))); }
+.moving .mv { padding-bottom: calc(11.27px + .73px * var(--p)); }
+.moving .mv::after { opacity: min(1, 4 * var(--p)); }
+.moving .l { position: relative; }
+.moving .what { height: calc(21px + (var(--name) - 21px) * var(--p)); }
+.mv .l > .cut { position: absolute; left: 0; right: 0; top: 0; opacity: calc(1 - 2.5 * var(--p)); clip-path: inset(0 0 0 var(--first)); }
+.moving .mv .i { rotate: calc(90deg * var(--p)); translate: calc(1px * var(--p)); }
+.moving .drawer { display: flex; flex-direction: column; justify-content: flex-end; height: calc(var(--drawer) * var(--p)); overflow: hidden; }
+.moving .drawer > p { flex: none; }
+.moving:has(.last)::after { left: calc(16px * var(--p)); }
 /* Nothing there */
 .empty { padding-top: 159px; text-align: center; }
 .empty svg { display: block; margin-left: calc(50% - 26.5px); }

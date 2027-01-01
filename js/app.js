@@ -11,6 +11,7 @@ import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
 import { fitScreen } from './viewport.js';
 import { showRows, snap } from './rows.js';
+import { startFold, turnFold, stepFold, scrollBack } from './fold.js';
 import { cardsHtml, cardHtml } from './cards.js';
 import { emptyHtml, openedHtml, detailHtml, goalHtml } from './account.js';
 import { transferHtml, payHtml, taxHtml, pickerHtml, monthHtml, futureHtml, debitsHtml, payeeGroups, payeeTop, payeesHtml, indexHtml } from './pay.js';
@@ -104,20 +105,33 @@ const accountOf = (e) => M.findAccount(store.state, e.accountId);
 const MONTH = snap(48), ROW = snap(182 / 3); // points, as in the bank's list
 for (const [name, points] of [['--px', 2 / 3], ['--px1', 1 / 3]]) document.documentElement.style.setProperty(name, `${snap(points)}px`);
 
+const openTitle = (e) => V.entryTitle(e).replace(/- /g, '-\u2060\u00a0');
 function moveHtml(e, opened = false) {
   const { currency } = accountOf(e);
-  return `<button class="mv" data-do="fold" data-id="${esc(e.id)}" aria-expanded="${opened}"><span class="l"><span class="what">${esc(opened ? V.entryTitle(e).replace(/- /g, '-\u2060\u00a0') : V.entryTitle(e))}</span><span class="day">${V.dayName(e.date)}</span></span>
-    <span class="r"><span>${money(e.amount, currency)}</span><span class="after">${money(e.after, currency)}</span></span>${ICON.chevron}</button>`;
+  return `<button class="mv" data-do="fold" data-id="${esc(e.id)}" aria-expanded="${opened}"><span class="l"><span class="what">${esc(opened ? openTitle(e) : V.entryTitle(e))}</span><span class="day">${V.dayName(e.date)}</span></span>
+    <span class="r">${settings().hideAmounts || e.amount <= 0 ? `<span>${money(e.amount, currency)}</span>` : `<span class="plus">+${money(e.amount, currency)}</span>`}<span class="after">${money(e.after, currency)}</span></span>${ICON.chevron}</button>`;
 }
-const openHtml = (e) => `<div class="opened">${moveHtml(e, true)}${openedHtml(e, V.entryTitle(e), esc)}</div>`;
-// How high it gets: its name may take several lines.
-function heightOf(host, html) {
-  const box = Object.assign(document.createElement('div'), { className: 'slot', innerHTML: html });
-  box.style.visibility = 'hidden';
-  host.append(box);
-  const { height } = box.firstElementChild.getBoundingClientRect();
-  box.remove();
-  return snap(height);
+const drawerHtml = (e) => `<div class="drawer">${openedHtml(e, V.entryTitle(e), esc)}</div>`;
+const shutHtml = (e, last) => `<div class="fold">${last ? moveHtml(e).replace('class="mv"', 'class="mv last"') : moveHtml(e)}</div>`;
+const openHtml = (e) => `<div class="fold opened">${moveHtml(e, true)}${drawerHtml(e)}</div>`;
+// How high it gets, since its name may take several lines: all of it, the name and the drawer. And the name as it is cut off while shut, or null.
+function sizesOf(host, e) {
+  const [open, shut] = [openHtml(e), shutHtml(e)].map((html) => {
+    const box = Object.assign(document.createElement('div'), { className: 'slot', innerHTML: html });
+    box.style.visibility = 'hidden';
+    host.append(box);
+    return box;
+  });
+  const high = (selector) => open.querySelector(selector).getBoundingClientRect().height;
+  const name = shut.querySelector('.what'), cut = name.scrollWidth > name.clientWidth;
+  if (cut) cutName(shut);
+  const whole = open.querySelector('.what'), line = document.createRange();
+  line.selectNodeContents(whole);
+  const first = (line.getClientRects()[0]?.right ?? 0) - whole.getBoundingClientRect().left; // how far its first line goes
+  const sizes = { first, all: snap(high('.fold')), name: high('.what'), drawer: high('.drawer'), cut: cut ? name.textContent : null };
+  open.remove();
+  shut.remove();
+  return sizes;
 }
 
 // A name that is too long ends in dots right after a letter, as in the bank's list; the browser's own would leave a space before them.
@@ -125,7 +139,7 @@ const pen = document.createElement('canvas').getContext('2d');
 function cutName(box) {
   const el = box.querySelector('.what');
   if (!el || el.closest('.opened') || el.scrollWidth <= el.clientWidth) return;
-  const full = el.textContent, text = full.toUpperCase(), width = el.getBoundingClientRect().width;
+  const text = el.textContent, width = el.getBoundingClientRect().width;
   const { fontWeight, fontSize, fontFamily } = getComputedStyle(el);
   pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
   let end = text.length;
@@ -136,27 +150,101 @@ function cutName(box) {
 }
 
 // Puts the list into .rows, by the search of this screen, newest first.
+// view.opened is the movement that lies open. view.folds has, by id, each one that is open or on its way: { fold, sizes }.
 function drawRows(view) {
   view.clear?.();
   const entries = view.id ? entriesOf(M.findAccount(store.state, view.id)) : allEntries().slice(-CHANGES);
   const found = view.query ? V.filterEntries(entries, view.query) : entries;
-  const host = view.el.querySelector('.rows'), items = [];
-  let month = '';
+  const host = view.el.querySelector('.rows'), items = [], at = new Map(), folds = new Map();
+  let section = '';
   for (let i = found.length - 1; i >= 0; i--) {
     const e = found[i];
-    if (e.date.slice(0, 7) !== month) {
-      month = e.date.slice(0, 7);
-      const title = V.monthName(month);
+    if (V.sectionOf(e.date) !== section) {
+      section = V.sectionOf(e.date);
+      const title = V.sectionName(section);
       if (items.length) items[items.length - 1].last = true;
       items.push({ height: MONTH, html: () => `<h2 class="month">${title}</h2>` });
     }
-    if (view.opened === e.id) { items.push({ height: heightOf(host, openHtml(e)), html: () => openHtml(e) }); continue; }
-    const item = { height: ROW, last: false, html: () => moveHtml(e).replace('class="mv"', `class="mv${item.last ? ' last' : ''}"`) };
+    if (view.opened === e.id) folds.set(e.id, { fold: startFold(true), sizes: sizesOf(host, e) });
+    const item = { e, height: folds.get(e.id)?.sizes.all ?? ROW, last: false, html: () => (folds.has(e.id) ? openHtml(e) : shutHtml(e, item.last)) };
+    at.set(e.id, items.length);
     items.push(item);
   }
   if (items.length) items[items.length - 1].last = true;
   host.textContent = '';
-  view.clear = showRows(view.el.querySelector('.scroll'), host, items, cutName);
+  const scroller = view.el.querySelector('.scroll');
+  const rows = showRows(scroller, host, items, (box, i) => { if (folds.has(items[i].e?.id)) dress(box, items[i], folds.get(items[i].e.id)); else cutName(box); });
+  let frame = 0, back = null;
+  view.clear = () => { rows.clear(); cancelAnimationFrame(frame); };
+
+  function step(now) {
+    frame = 0;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, heights = {};
+    let moving = false;
+    for (const [id, it] of folds) {
+      if (it.fold.p === 1 && it.fold.to === 1) continue; // lies open
+      const i = at.get(id), item = items[i], there = stepFold(it.fold, now, still);
+      heights[i] = there && !it.fold.to ? ROW : ROW + (it.sizes.all - ROW) * it.fold.p;
+      if (!there) moving = true;
+      if (there && !it.fold.to) folds.delete(id);
+      const box = rows.box(i);
+      if (box) { if (folds.has(id)) dress(box, item, it); else undress(box, item); }
+    }
+    if (Object.keys(heights).length) rows.resize(heights);
+    if (back) {
+      const { it, top, from } = back, scroll = top - scrollBack(back.edge, (from - it.fold.p) * (it.sizes.all - ROW));
+      if (scroll !== top && it.fold.to === 0) scroller.scrollTop = scroll;
+      if (!moving) back = null;
+    }
+    if (moving) frame = requestAnimationFrame(step);
+  }
+  // One movement at a time lies open: the one before shuts while this one opens. A tap halfway turns it round.
+  view.fold = (id) => {
+    const open = view.opened !== id, before = open && folds.get(view.opened);
+    back = null;
+    if (before) {
+      turnFold(before.fold, false);
+      back = { it: before, from: before.fold.p, top: scroller.scrollTop, edge: host.getBoundingClientRect().top + rows.top(at.get(view.opened)) - scroller.getBoundingClientRect().top };
+    }
+    view.opened = open ? id : null;
+    if (!folds.has(id)) folds.set(id, { fold: startFold(false), sizes: sizesOf(host, items[at.get(id)].e) });
+    turnFold(folds.get(id).fold, open);
+    cancelAnimationFrame(frame);
+    step(performance.now());
+  };
+}
+
+// A row that is open or on its way. Its button stays the same one all along, so that the focus stays too.
+function dress(box, { e }, { fold, sizes }) {
+  const el = box.firstElementChild, button = el.querySelector('.mv'), name = button.querySelector('.what'), moving = fold.p !== 1 || fold.to !== 1;
+  if (!el.classList.contains('opened') || !el.querySelector('.drawer')) {
+    el.classList.add('opened');
+    box.removeAttribute('aria-label');
+    el.insertAdjacentHTML('beforeend', drawerHtml(e));
+    name.textContent = openTitle(e);
+  }
+  button.setAttribute('aria-expanded', fold.to === 1);
+  el.querySelector('.drawer').inert = fold.to === 0;
+  el.classList.toggle('moving', moving);
+  let cut = button.querySelector('.cut');
+  if (!moving) { cut?.remove(); button.classList.remove('last'); el.removeAttribute('style'); return; }
+  // While it moves, what the cut off name has beyond the first line of the whole one goes away.
+  if (!cut && sizes.cut !== null) {
+    cut = Object.assign(document.createElement('span'), { className: 'cut', textContent: sizes.cut, ariaHidden: 'true' });
+    name.after(cut);
+  }
+  for (const [key, value] of [['--p', fold.p], ['--name', `${sizes.name}px`], ['--first', `${sizes.first}px`], ['--drawer', `${sizes.drawer}px`]]) el.style.setProperty(key, value);
+}
+function undress(box, { e, last }) {
+  const el = box.firstElementChild, button = el.querySelector('.mv');
+  el.className = 'fold';
+  el.removeAttribute('style');
+  el.querySelector('.drawer')?.remove();
+  button.querySelector('.cut')?.remove();
+  button.className = last ? 'mv last' : 'mv';
+  button.setAttribute('aria-expanded', false);
+  button.querySelector('.what').textContent = V.entryTitle(e);
+  cutName(box);
 }
 
 const searchHtml = (view) => `<div class="search"><label>${ICON.search}<input type="search" name="search" placeholder="Search" aria-label="Search movements" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(view.query)}"></label>
@@ -660,16 +748,7 @@ const ACTIONS = {
     draw(view);
     view.el.querySelector('[name=search]')?.focus({ preventScroll: true });
   },
-  // One movement at a time lies open, and the one that was touched stays under the finger.
-  fold: (id, button) => {
-    const view = stack.top(), scroller = view.el.querySelector('.scroll'), at = button.getBoundingClientRect().top;
-    view.opened = view.opened === id ? null : id;
-    drawRows(view);
-    const row = [...view.el.querySelectorAll('.mv')].find((b) => b.dataset.id === id);
-    if (!row) return;
-    scroller.scrollTop += row.getBoundingClientRect().top - at;
-    row.focus({ preventScroll: true });
-  },
+  fold: (id) => stack.top().fold(id),
   copy: async (key) => {
     try { await navigator.clipboard.writeText(M.findAccount(store.state, stack.top().id).details[key]); } catch { toast('This couldn’t be copied.'); }
   },
@@ -737,6 +816,11 @@ sheet.addEventListener('submit', (event) => {
 });
 addEventListener('storage', () => { try { store.reload(); render(); } catch { /* another tab wrote something unreadable: keep what we have */ } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!sheet.open) render(); refresh({ quiet: true }); } }); // "today" may have become "yesterday"
+// At midnight today becomes yesterday, also while the app stays open.
+(function atMidnight() {
+  const now = new Date();
+  setTimeout(() => { render(); atMidnight(); }, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1) - now);
+})();
 fitScreen(STANDALONE);
 startCover();
 

@@ -89,6 +89,13 @@ export function filterEntries(entries, text) {
 
 export const entryTitle = (e) => (e.kind === 'start' ? 'First balance' : e.kind === 'set' ? 'Balance updated' : e.undoes ? `Correction: ${e.text}` : e.text);
 
+// Under which heading a day stands: 'today', 'yesterday' or its month, by the phone's own date.
+export function sectionOf(day, now = new Date()) {
+  const before = (n) => localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n, 12));
+  return day === before(0) ? 'today' : day === before(1) ? 'yesterday' : day.slice(0, 7);
+}
+export const sectionName = (section, now = new Date()) => ({ today: 'Today', yesterday: 'Yesterday' })[section] ?? monthName(section, now);
+
 // "September"; with the year once the same month could be meant twice.
 export function monthName(month, now = new Date()) {
   const [y, m] = month.split('-').map(Number);

@@ -37,7 +37,7 @@ export function inForce(moves) {
   return moves.filter((m) => (m.kind === 'start' ? !replaced.has(m.id) : !gone.has(m.pair)));
 }
 
-// Everything of one account, oldest first, each with `time` and `after`, the balance after it. Amounts that
+// Everything of one account, oldest first, each with `time` and `after`, the balance after it, and `unseen` if no list shows it. Amounts that
 // were entered on this phone, or came before the database knew movements, follow from the kept balances.
 export function accountEntries(state, account) {
   const own = inForce(state.moves.filter((m) => m.account === account.sourceId));
@@ -63,8 +63,8 @@ export function accountEntries(state, account) {
   const batch = (e) => (e.pair ? batches.indexOf(e.pair) : -1);
   const start = entries.find((e) => e.kind === 'start');
   if (start) start.time = entries.reduce((first, e) => Math.min(first, e.time), start.time);
-  // With movements from before it, it only makes the sums right: the lists leave it out.
-  if (start && entries.some((e) => e !== start && batch(e) >= 0)) start.unseen = true;
+  // What only makes the sums right, no list shows: the first balance, a balance that was set, and a movement taken back with its correction.
+  for (const e of entries) if (e.kind === 'start' || e.kind === 'set' || e.undoes || e.corrected) e.unseen = true;
   const order = new Map(entries.map((e, i) => [e, i]));
   entries.sort((a, b) => (b === start) - (a === start) || a.time - b.time || batch(b) - batch(a) || order.get(a) - order.get(b));
   let after = 0;

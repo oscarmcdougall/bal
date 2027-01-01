@@ -13,14 +13,6 @@ const typing = () => /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.ta
 
 const measure = (className) => document.body.appendChild(Object.assign(document.createElement('div'), { className }));
 
-// One line to read off the phone when something doesn't reach the edge.
-export function screenLine(standalone) {
-  const height = (className) => { const el = measure(className); const px = Math.round(el.getBoundingClientRect().height * 10) / 10; el.remove(); return px; };
-  const short = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--short')) || 0;
-  return `Window ${innerWidth} × ${innerHeight}, screen ${screen.width} × ${screen.height}, root ${document.documentElement.offsetHeight}, 100vh ${height('inset-probe vh')}, `
-    + `top ${height('inset-probe raw-top')}, bottom ${height('inset-probe raw-bottom')}, short ${short}, ${standalone ? 'Home Screen app' : 'browser'}`;
-}
-
 export function fitScreen(standalone) {
   const root = document.documentElement;
   root.classList.toggle('installed', standalone);

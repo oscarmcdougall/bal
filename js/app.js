@@ -6,10 +6,10 @@ import { openVault } from './vault.js';
 import { openLink, prepareIcon } from './link.js';
 import { openStore } from './store.js';
 import { tileSvg, TILE_NAMES, ICON, SPINNER } from './art.js';
-import { showIcon, keepIcon, findAddress, givesPicture, keptAddress, keptPicture } from './icon.js';
+import { showIcon, keepIcon, findAddress, keptAddress, keptPicture } from './icon.js';
 import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
-import { fitScreen, screenLine } from './viewport.js';
+import { fitScreen } from './viewport.js';
 import { showRows, snap } from './rows.js';
 import { createSheet } from './sheet.js';
 import { startCover } from './cover.js';
@@ -51,9 +51,9 @@ const TABS = { accounts: 'Accounts', moves: 'Pay & Transfer', cards: 'Cards', mo
 const spokenAccount = (a) => `${esc(a.name)}. Available ${spoken(a.available, a.currency)}. Balance ${spoken(a.balance, a.currency)}.`;
 
 function noAccounts() {
-  if (link.secret && !store.state.accounts.length) return refreshing ? `<div class="wait" role="status" aria-label="Fetching your accounts">${SPINNER}</div>` : '<div class="panel empty"><b>Connected</b>Your accounts appear here as soon as they are fetched. Pull down to try again.</div>';
-  if (store.state.accounts.length) return '<div class="panel empty"><b>All your accounts are hidden</b>The four squares at the top bring them back.</div>';
-  return `<div class="panel empty"><b>Welcome to Bal</b>Keep an eye on your balances, all in one place. Add an account, or import a Bal file you already have. Everything stays on this device.</div>
+  if (link.secret && !store.state.accounts.length) return refreshing ? `<div class="wait" role="status" aria-label="Fetching your accounts">${SPINNER}</div>` : '<div class="panel empty"><b>No accounts yet</b>Pull down to try again.</div>';
+  if (store.state.accounts.length) return '<div class="panel empty"><b>All accounts are hidden</b></div>';
+  return `<div class="panel empty"><b>No accounts yet</b></div>
     <button class="main" data-do="add">Add an account</button><button class="quiet" data-do="import">Import</button>${SINGLE ? '' : '<button class="quiet" data-do="link">Paste private link</button>'}`;
 }
 
@@ -145,7 +145,7 @@ function drawRows(view, entries, all) {
   const { currency } = M.totals(store.state);
   const totals = view.el.querySelector('.found');
   if (totals) totals.textContent = `${plural(found.length, 'result')}${sum.count && !settings().hideAmounts ? `: ${formatDelta(sum.in, currency)} in, ${formatDelta(sum.out, currency)} out` : ''}`;
-  end.innerHTML = q && !found.length ? '<b>Nothing found</b>Try another word, or a longer period.' : '';
+  end.innerHTML = q && !found.length ? '<b>Nothing found</b>' : '';
 }
 
 const WAYS = { all: 'All', in: 'In', out: 'Out' };
@@ -164,7 +164,7 @@ const PARTS = { past: 'Past', future: 'Future', detail: 'Detail', goal: 'Goal' }
 function accountBody(view, account) {
   const part = view.part;
   if (part === 'past') return '<div class="rows" role="list"></div><p class="rows-end"></p>';
-  if (part === 'future') return '<div class="pad"><div class="panel empty"><b>No planned movements</b>Bal doesn’t know of any. They can appear here once it is connected to a bank feed.</div></div>';
+  if (part === 'future') return '<div class="pad"><div class="panel empty"><b>No planned movements</b></div></div>';
   if (part === 'goal') return `<div class="pad">${goalsHtml(store.state.goals.filter((g) => g.accountId === account.id), account.id)}</div>`;
   const plain = (name, value) => `<li><span>${name}</span><span>${value}</span></li>`;
   return `<div class="band"><span class="tile">${tileSvg(account.tile)}</span></div>
@@ -177,17 +177,13 @@ function movementBody(view, account, e) {
   const { currency } = account;
   return `<div class="pad"><section class="panel move-top"><h2>${esc(V.entryTitle(e))}</h2><div class="big">${signed(e.amount, currency)}</div>
       <div class="when">${e.kind ? 'Set by hand' : e.amount < 0 ? 'Money out' : 'Money in'}</div></section>
-    <ul class="list">${fact('Date', V.dayName(e.date))}${fact('Account', esc(account.name))}${fact('Balance after', money(e.after, currency))}${fact('Category', esc(e.category ?? ''))}${fact('Note', esc(e.note ?? ''))}${fact('Entered', capital(when(e.at)))}</ul>
-    ${e.kind === 'set' ? '<p class="note">The balance was set to another amount. What was spent or received isn’t known.</p>' : ''}
-    ${e.kind === 'start' ? '<p class="note">The balance this account had when Bal began to follow it.</p>' : ''}
-    ${e.corrected ? '<p class="note">This was a mistake. A correction takes it back, right above it in the list.</p>' : ''}
-    ${e.undoes ? '<p class="note">This takes back a movement that was entered by mistake.</p>' : ''}</div>`;
+    <ul class="list">${fact('Date', V.dayName(e.date))}${fact('Account', esc(account.name))}${fact('Balance after', money(e.after, currency))}${fact('Category', esc(e.category ?? ''))}${fact('Note', esc(e.note ?? ''))}${fact('Entered', capital(when(e.at)))}</ul></div>`;
 }
 
 function goalsHtml(goals, accountId = '') {
   const { state } = store;
   if (!goals.length) {
-    return `<div class="panel empty"><b>No goal${accountId ? '' : 's'} yet</b>Choose ${accountId ? '' : 'an account, '}an amount and a date. Bal shows how far along you are and how much a week is left to save.</div>
+    return `<div class="panel empty"><b>No goal${accountId ? '' : 's'} yet</b></div>
       <button class="main" data-do="new-goal" data-id="${esc(accountId)}">Set a goal</button>`;
   }
   return goals.map((goal) => {
@@ -210,20 +206,19 @@ function moreView() {
   const s = settings();
   const row = (act, title, small, end = ICON.chevron) => `<li><button class="row" data-do="${act}"><span>${title}${small ? `<small>${small}</small>` : ''}</span><span class="end">${end}</span></button></li>`;
   const goals = store.state.goals.length;
-  return `<ul class="list">${row('goals', 'Goals', goals ? plural(goals, 'goal') : 'Save an amount by a date')}</ul>
+  return `<ul class="list">${row('goals', 'Goals', goals ? plural(goals, 'goal') : '')}</ul>
     <h2 class="group">Display</h2><ul class="list">
       <li><button class="row" data-do="hide-amounts" role="switch" aria-checked="${s.hideAmounts}"><span>Hide amounts</span><span class="switch"></span></button></li>
       ${link.secret ? '' : row('initials', 'Initials', '', esc(s.initials) || ICON.chevron)}
       ${link.secret ? '' : row('add', 'Add an account')}</ul>
     <h2 class="group">Your data</h2><ul class="list">
-      ${row('export', 'Export', 'Everything in one file, as a backup')}
-      ${row('import', 'Import', 'Replaces what is in Bal now')}
+      ${row('export', 'Export', '')}
+      ${row('import', 'Import', '')}
       ${row('link', 'Data source', !link.secret ? 'By hand' : link.checkedAt ? `Your database, checked ${when(link.checkedAt)}` : 'Your database, not checked yet')}</ul>
-    <p class="note">${store.saved ? `Your data is kept only on this device. ${link.secret ? 'Amounts come from your own database; nothing you enter here goes to it.' : 'Nothing is sent anywhere.'}` : 'Storage is blocked here, so changes are lost when you close this page.'}</p>
-    ${SINGLE || !keptPicture() ? '' : `<h2 class="group">Home Screen icon</h2><div class="panel own-icon">${keptAddress() ? `<img src="${esc(keptAddress())}" width="60" height="60" alt=""><p>This is the picture iOS gets when you add Bal to the Home Screen. An icon that is already there stays as it is.</p>` : '<p>Your own icon isn’t ready yet. Pull down on Accounts to try again.</p>'}</div>`}
-    ${SINGLE ? '' : `<h2 class="group">About</h2><ul class="list">${row('update', 'Check for updates', `Version ${VERSION.slice(0, 7)}`, ICON.refresh)}</ul>`}
-    <p class="note" id="screen-line">${esc(screenLine(STANDALONE))}</p>
-    <p class="note">Bal is not connected to a bank. Title font: Jost, SIL Open Font License.</p>`;
+    ${SINGLE ? '' : `<h2 class="group">About</h2><ul class="list">
+      ${keptPicture() ? `<li><div class="row"><span>Home Screen icon<small>${keptAddress() ? 'Ready' : 'Not ready yet'}</small></span>${keptAddress() ? `<span class="end"><img class="own-icon" src="${esc(keptAddress())}" width="40" height="40" alt=""></span>` : ''}</div></li>` : ''}
+      ${row('update', 'Check for updates', updateLine || `Version ${VERSION.slice(0, 7)}`, ICON.refresh)}</ul>`}
+    ${store.notice || !store.saved ? `<p class="note">${esc(store.notice || 'Storage is blocked here: nothing is kept when Bal closes.')}</p>` : ''}`;
 }
 
 // ---- Drawing a screen ----
@@ -319,13 +314,14 @@ function redrawBody(view) {
   return draw(view);
 }
 
-// Saves and redraws after every change to the data.
-function commit(message) {
+// Saves and redraws after every change to the data. Says something only when a change by hand isn't kept.
+function commit({ byHand = true } = {}) {
   store.save();
   render();
-  if (message) toast(store.saved ? message : `${message}. Not kept: storage is blocked here.`);
+  if (byHand && !store.saved) toast('Not kept: storage is blocked here.');
 }
 
+// Only for a tap or a pull that came to nothing.
 let toastTimer;
 function toast(text) {
   const el = $('#toast');
@@ -389,7 +385,7 @@ function accountSheet(id) {
     if (locked) {
       account.tile = form.get('tile');
       closeSheet();
-      return commit('Saved');
+      return commit();
     }
     const name = form.get('name').trim();
     const available = readMoney('available'), balance = readMoney('balance');
@@ -403,7 +399,7 @@ function accountSheet(id) {
       selectTab('accounts');
     }
     closeSheet();
-    commit(account ? 'Saved' : 'Account added');
+    commit();
   });
 }
 
@@ -454,7 +450,7 @@ function goalSheet(id, accountId = null) {
     if (goal) Object.assign(goal, next);
     else state.goals.push({ id: M.newId(), ...next });
     closeSheet();
-    commit('Goal saved');
+    commit();
   });
 }
 
@@ -502,7 +498,6 @@ async function exportData() {
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-  toast(`Exported as ${name}`);
 }
 
 function importData() {
@@ -514,7 +509,7 @@ function importData() {
       const next = M.importJson(await input.files[0].text());
       const replace = () => {
         store.state = next;
-        commit('Imported');
+        commit();
         Object.assign(link, { n: 0, moves: [] }); // the database's amounts go over the imported ones
         refresh({ quiet: true });
       };
@@ -525,14 +520,11 @@ function importData() {
   input.click();
 }
 
-let refreshing = false;
-// quiet: started by the app itself, so only a failure is worth a message.
+let refreshing = false, asked = false;
+// quiet: started by the app itself. A failure is only told when the user asked for it, also while one of its own was running.
 async function refresh({ quiet = false } = {}) {
-  if (!link.secret || SINGLE) {
-    setPull(0);
-    if (!quiet) toast('You enter these amounts yourself. Tap ••• on a card to change them.');
-    return;
-  }
+  if (!link.secret || SINGLE) return setPull(0);
+  asked ||= !quiet;
   if (refreshing) return;
   refreshing = true;
   if (!store.state.accounts.length) render();
@@ -549,10 +541,10 @@ async function refresh({ quiet = false } = {}) {
     M.applyMoves(store.state, moves);
     const initials = snapshots.findLast((s) => s.initials !== undefined)?.initials;
     if (initials !== undefined) store.state.settings.initials = initials ?? '';
-    const changed = M.applySnapshots(store.state, snapshots, now());
+    M.applySnapshots(store.state, snapshots, now());
     Object.assign(link, { n: last, moves: taken, checkedAt: now(), changed: false });
     // The amounts first: if the app stops in between, the same rows simply come again.
-    if (!quiet || snapshots.length) commit(quiet ? '' : changed ? `${plural(changed, 'account')} changed` : moves.length ? 'New movements' : 'No changes');
+    if (!quiet || snapshots.length) commit({ byHand: false });
     // Not saved (storage full): then the same rows come again next time.
     if (store.saved) { link.save(); store.movesLost = false; }
     const icon = snapshots.findLast((s) => s.icon !== undefined)?.icon;
@@ -561,9 +553,9 @@ async function refresh({ quiet = false } = {}) {
   } catch (error) {
     if (secret !== link.secret) return;
     const since = link.checkedAt ? ` Amounts as of ${when(link.checkedAt)}.` : '';
-    toast(error instanceof Offline ? `${error.message}${since}` : error.message);
+    if (asked) toast(error instanceof Offline ? `${error.message}${since}` : error.message);
   } finally {
-    refreshing = false;
+    refreshing = asked = false;
     setBusy(false);
     setPull(0);
     if (!store.state.accounts.length) render();
@@ -576,7 +568,6 @@ async function refresh({ quiet = false } = {}) {
 async function reloadForIcon() {
   if (STANDALONE) return;
   while (sheet.open) await new Promise((done) => setTimeout(done, 300));
-  try { sessionStorage.setItem('bal.icon-new', '1'); } catch { return; }
   location.reload();
 }
 
@@ -603,15 +594,12 @@ const updates = SINGLE ? null : startUpdates({
   }),
 });
 
+const ANSWERS = { newest: 'Newest version', new: 'New version, opening…', incomplete: 'New version, not complete yet', unreachable: 'No connection', unsupported: 'Load the page again to update' };
+let updateLine = '';
 async function checkForUpdate() {
-  toast('Looking for a new version…');
-  toast({
-    newest: 'You have the newest version.',
-    new: 'There is a new version. Bal opens it now.',
-    incomplete: 'There is a new version, but it isn’t complete yet. Bal tries again by itself.',
-    unreachable: 'Bal can’t look for a new version now: no connection.',
-    unsupported: 'This browser can’t update Bal by itself. Load the page again.',
-  }[await updates.check()]);
+  const say = (text) => { updateLine = text; const line = $('[data-do=update] small'); if (line) line.textContent = text; };
+  say('Looking…');
+  say(ANSWERS[await updates.check()]);
 }
 
 // ---- Pull to refresh ----
@@ -693,7 +681,7 @@ const ACTIONS = {
     keepIcon(null);
     history.replaceState(null, '', location.pathname + location.search);
     prepareIcon(link, STANDALONE);
-    commit('Disconnected');
+    commit();
   }),
   export: exportData,
   import: importData,
@@ -703,11 +691,11 @@ const ACTIONS = {
   arrange: arrangeSheet,
   up: (id) => { M.moveAccount(store.state, id, -1); arranged('up', id); },
   down: (id) => { M.moveAccount(store.state, id, 1); arranged('down', id); },
-  hide: (id) => { M.findAccount(store.state, id).hidden = true; closeSheet(); commit('Hidden. The four squares bring it back'); },
+  hide: (id) => { M.findAccount(store.state, id).hidden = true; closeSheet(); commit(); },
   'hide-here': (id) => { M.findAccount(store.state, id).hidden = true; arranged('show', id); },
   show: (id) => { M.findAccount(store.state, id).hidden = false; arranged('hide-here', id); },
-  delete: (id) => confirmSheet('Delete account?', `${M.findAccount(store.state, id).name} and its history go from this device for good.`, 'Delete', () => { M.removeAccount(store.state, id); commit('Account deleted'); }),
-  'delete-goal': (id) => confirmSheet('Delete goal?', 'The account and its amounts stay.', 'Delete', () => { store.state.goals = store.state.goals.filter((g) => g.id !== id); commit('Goal deleted'); }),
+  delete: (id) => confirmSheet('Delete account?', `${M.findAccount(store.state, id).name} and its history go from this device for good.`, 'Delete', () => { M.removeAccount(store.state, id); commit(); }),
+  'delete-goal': (id) => confirmSheet('Delete goal?', 'The account and its amounts stay.', 'Delete', () => { store.state.goals = store.state.goals.filter((g) => g.id !== id); commit(); }),
   sign: (_, button) => {
     const minus = button.getAttribute('aria-pressed') !== 'true';
     button.setAttribute('aria-pressed', minus);
@@ -741,7 +729,6 @@ addEventListener('storage', () => { try { store.reload(); render(); } catch { /*
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!sheet.open) render(); refresh({ quiet: true }); } }); // "today" may have become "yesterday"
 fitScreen(STANDALONE);
 startCover();
-addEventListener('resize', () => setTimeout(() => { const line = $('#screen-line'); if (line) line.textContent = screenLine(STANDALONE); }, 50));
 
 const place = SINGLE ? null : takePlace();
 for (const [name, views] of Object.entries(place?.stacks ?? {})) {
@@ -755,17 +742,9 @@ drawTabs();
 if (!SINGLE) {
   prepareIcon(link, STANDALONE);
   showIcon();
-  try {
-    if (sessionStorage.getItem('bal.icon-new')) {
-      sessionStorage.removeItem('bal.icon-new');
-      const address = keptAddress();
-      if (address) givesPicture(address).then((ok) => toast(ok ? 'Your own icon is ready. You can add Bal to the Home Screen now.' : 'Your own icon can’t be fetched now. Load the page again before you add Bal to the Home Screen.'));
-    }
-  } catch { /* storage blocked */ }
   addEventListener('hashchange', () => connect(secretFrom(location.hash)));
   refresh({ quiet: true });
 }
-if (store.notice) toast(store.notice);
 if (!SINGLE) {
   navigator.storage?.persist?.().catch(() => {});
 }

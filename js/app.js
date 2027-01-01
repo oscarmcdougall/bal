@@ -11,7 +11,9 @@ import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
 import { fitScreen, screenLine } from './viewport.js';
 import { chartHtml, bindChart } from './chart.js';
-import { showRows } from './rows.js';
+import { showRows, snap } from './rows.js';
+import { createSheet } from './sheet.js';
+import { startCover } from './cover.js';
 import { createStack } from './stack.js';
 
 const SINGLE = globalThis.BAL_SINGLE === true; // the one-file version: no database, no service worker
@@ -128,7 +130,8 @@ function bindLine(view) {
 
 // ---- Movements: one list for an account and for all of them ----
 
-const MONTH = 48, ROW = 182 / 3; // points, as in the bank's list
+const MONTH = snap(48), ROW = snap(182 / 3); // points, as in the bank's list
+document.documentElement.style.setProperty('--px', `${snap(2 / 3)}px`);
 
 function rowHtml(e, all) {
   const { name, currency } = accountOf(e);
@@ -193,12 +196,13 @@ function accountBody(view, account) {
   if (part === 'future') return '<div class="pad"><div class="panel empty"><b>No planned movements</b>Bal doesn’t know of any. They can appear here once it is connected to a bank feed.</div></div>';
   if (part === 'goal') return `<div class="pad">${goalsHtml(store.state.goals.filter((g) => g.accountId === account.id), account.id)}</div>`;
   const entries = entriesOf(account);
-  const fact = (name, value) => `<li><div class="row"><span>${name}</span><span class="end strong">${value}</span></div></li>`;
   const months = V.monthTotals(entries).slice(0, 24).map((m) => `<li><div class="row"><span>${V.monthName(m.month)}<small>${m.count ? plural(m.count, 'movement') : 'No movements'}${m.set && !settings().hideAmounts ? `, ${formatDelta(m.set, account.currency)} set by hand` : ''}</small></span>
     <span class="end strong">${m.in || !m.count ? `${signed(m.in, account.currency)} in` : ''}${m.in && m.out ? '<br>' : ''}${m.out ? `${signed(m.out, account.currency)} out` : ''}</span></div></li>`).join('');
-  return `<div class="pad">${valuePanel(view, 'Balance', entries, account.balance, account.currency)}
+  const plain = (name, value) => `<li><span>${name}</span><span>${value}</span></li>`;
+  return `<div class="band"><span class="tile">${tileSvg(account.tile)}</span></div>
+    <ul class="facts">${plain('Account name', esc(account.name))}${plain('Available', money(account.available, account.currency))}${plain('Balance', money(account.balance, account.currency))}${plain('Updated', capital(when(account.updatedAt)))}</ul>
+    <div class="pad">${valuePanel(view, 'Balance over time', entries, account.balance, account.currency)}
     <h2 class="group">Each month</h2><ul class="list">${months}</ul>
-    <h2 class="group">Account</h2><ul class="list">${fact('Available', money(account.available, account.currency))}${fact('Balance', money(account.balance, account.currency))}${fact('Updated', capital(when(account.updatedAt)))}</ul>
     ${link.secret ? '' : `<div class="group"></div><button class="main" data-do="edit" data-id="${esc(account.id)}">Change amounts</button>`}</div>`;
 }
 
@@ -289,8 +293,9 @@ function draw(view) {
   const padded = ['accounts', 'cards', 'more', 'goals'].includes(view.name) ? ' pad' : '';
   const html = `${barHtml(view, title)}${under}${view.query ? searchHtml(view) : ''}`;
   if (!scroller) {
-    view.el.innerHTML = `<div class="head"></div><div class="scroll"><div class="pull" aria-hidden="true">${SPINNER}</div><div class="view"></div></div>`;
+    view.el.innerHTML = `<div class="head"></div><div class="scroll"><div class="pull" aria-hidden="true">${SPINNER}</div>${big(view) ? `<div class="large-title" aria-hidden="true"><p>${esc(title)}</p></div>` : ''}<div class="view"></div></div>`;
     bindPull(view);
+    if (big(view)) bindTitle(view);
   }
   view.el.querySelector('.head').innerHTML = html;
   const inside = view.el.querySelector('.view');
@@ -301,6 +306,16 @@ function draw(view) {
   view.el.querySelector('.scroll').scrollTop = kept;
   view.scroll = null;
   bindLine(view);
+}
+
+// The small title and the line under the bar come when the large title has gone under it.
+function bindTitle(view) {
+  const scroller = view.el.querySelector('.scroll');
+  let folded = false;
+  scroller.addEventListener('scroll', () => {
+    const now = scroller.scrollTop > 38;
+    if (now !== folded) view.el.classList.toggle('folded', folded = now);
+  }, { passive: true });
 }
 
 const stack = createStack($('#screens'), {
@@ -348,7 +363,7 @@ let toastTimer;
 function toast(text) {
   const el = $('#toast');
   // A modal sheet covers the page, so the message goes inside it while one is open.
-  (sheet.open ? sheet : document.body).append(el);
+  (slider.isOpen ? sheet : document.body).append(el);
   el.textContent = text;
   el.classList.add('show');
   clearTimeout(toastTimer);
@@ -358,20 +373,23 @@ function toast(text) {
 // ---- Sheets ----
 
 const sheet = $('#sheet');
+const slider = createSheet(sheet);
 let onSubmit = null;
 
 function openSheet(title, body, submit = null) {
   onSubmit = submit;
   if (sheet.contains($('#toast'))) document.body.append($('#toast'));
   sheet.innerHTML = `<form novalidate><div class="sheet-top"><h2 id="sheet-title" tabindex="-1">${esc(title)}</h2><button type="button" data-do="close">Close</button></div>${body}</form>`;
-  if (!sheet.open) sheet.showModal();
+  slider.open();
   sheet.scrollTop = 0;
   $('#sheet-title').focus({ preventScroll: true });
 }
 function closeSheet() {
   if (sheet.contains($('#toast'))) document.body.append($('#toast'));
-  if (sheet.open) sheet.close();
+  slider.close();
 }
+// Escape, or a screen reader's way out.
+sheet.addEventListener('cancel', (event) => { event.preventDefault(); closeSheet(); });
 const fail = (text) => { const el = sheet.querySelector('.error'); el.textContent = text; el.scrollIntoView({ block: 'nearest' }); };
 const ERROR = '<p class="error" role="alert"></p>';
 
@@ -616,8 +634,9 @@ async function checkForUpdate() {
 
 const PULL = 64;
 const setBusy = (on) => { for (const pull of document.querySelectorAll('.pull')) pull.classList.toggle('busy', on); };
-function setPull(height, pulls = document.querySelectorAll('.pull')) {
+function setPull(height, pulls = document.querySelectorAll('.pull'), dragging = false) {
   for (const pull of pulls) {
+    pull.classList.toggle('rest', !dragging);
     pull.style.height = `${height}px`;
     pull.firstElementChild.style.opacity = Math.min(1, height / (PULL * 0.8));
     pull.firstElementChild.style.transform = height && !refreshing ? `rotate(${Math.round(height / 12) * 45}deg)` : '';
@@ -638,7 +657,7 @@ function bindPull(view) {
     if (!height && (dy <= 0 || Math.abs(e.touches[0].clientX - startX) > dy)) { if (dy < -4) startY = null; return; }
     if (e.cancelable) e.preventDefault();
     height = Math.max(0.01, Math.min(96, dy * 0.45));
-    setPull(height, pull);
+    setPull(height, pull, true);
   }, { passive: false });
   const end = () => {
     if (startY === null) return;
@@ -736,6 +755,7 @@ sheet.addEventListener('submit', (event) => {
 addEventListener('storage', () => { try { store.reload(); render(); } catch { /* another tab wrote something unreadable: keep what we have */ } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!sheet.open) render(); refresh({ quiet: true }); } }); // "today" may have become "yesterday"
 fitScreen(STANDALONE);
+startCover();
 addEventListener('resize', () => setTimeout(() => { const line = $('#screen-line'); if (line) line.textContent = screenLine(STANDALONE); }, 50));
 
 const place = SINGLE ? null : takePlace();

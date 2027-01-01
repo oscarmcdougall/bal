@@ -1,10 +1,14 @@
 // A list of any length: only the rows near the window are in the page. Heights are fixed, so the scroll bar is right.
 const AHEAD = 1000; // points above and below that are ready before they are seen
 
+// A height in points that is a whole number of the screen's pixels, so that no hairline falls between two.
+export const snap = (points) => Math.max(1, Math.round(points * devicePixelRatio)) / devicePixelRatio;
+
 // items: [{ height, html }] with html() called when the row is needed. Returns a function that takes the list away.
 export function showRows(scroller, host, items) {
   const tops = [0];
-  for (const item of items) tops.push(tops[tops.length - 1] + item.height);
+  const whole = (points) => Math.round(points * devicePixelRatio) / devicePixelRatio; // against small errors adding up
+  for (const item of items) tops.push(whole(tops[tops.length - 1] + item.height));
   host.style.height = `${tops[tops.length - 1]}px`;
   const shown = new Map();
   const at = (y) => { let a = 0, b = items.length; while (a < b) { const m = (a + b) >> 1; if (tops[m + 1] <= y) a = m + 1; else b = m; } return a; };

@@ -8,7 +8,7 @@ import { tileSvg, TILE_NAMES, ICON } from './art.js';
 import { showIcon, keepIcon } from './icon.js';
 import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
-import { fitScreen } from './viewport.js';
+import { fitScreen, screenLine } from './viewport.js';
 import { chartHtml, bindChart } from './chart.js';
 
 const SINGLE = globalThis.BAL_SINGLE === true; // the one-file version: no database, no service worker
@@ -160,6 +160,7 @@ function moreView() {
       ${row('link', 'Data source', !link.secret ? 'By hand' : link.checkedAt ? `Your database, checked ${when(link.checkedAt)}` : 'Your database, not checked yet')}</ul>
     <p class="note">${store.saved ? `Your data is kept only on this device. ${link.secret ? 'Amounts come from your own database; nothing you enter here goes to it.' : 'Nothing is sent anywhere.'}` : 'Storage is blocked here, so changes are lost when you close this page.'}</p>
     ${SINGLE ? '' : `<h2 class="group">About</h2><ul class="list">${row('update', 'Check for updates', `Version ${VERSION.slice(0, 7)}`, ICON.refresh)}</ul>`}
+    <p class="note" id="screen-line">${esc(screenLine(STANDALONE))}</p>
     <p class="note">Bal is not connected to a bank. Title font: Jost, SIL Open Font License.</p>`;
 }
 
@@ -555,6 +556,7 @@ sheet.addEventListener('submit', (event) => {
 addEventListener('storage', () => { try { store.reload(); render(); } catch { /* another tab wrote something unreadable: keep what we have */ } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!sheet.open) render(); refresh({ quiet: true }); } }); // "today" may have become "yesterday"
 fitScreen(STANDALONE);
+addEventListener('resize', () => setTimeout(() => { const line = $('#screen-line'); if (line) line.textContent = screenLine(STANDALONE); }, 50));
 
 const place = SINGLE ? null : takePlace();
 if (place && Object.hasOwn(TABS, place.tab)) Object.assign(ui, { tab: place.tab, account: place.account, page: place.page });

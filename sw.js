@@ -1,13 +1,13 @@
 // Offline use, and updates that are whole. VERSION and the SHA-256 of every file come from scripts/stamp.mjs.
 // A new version is only taken when each file is exactly the one it was built with: right after publishing, the host can
 // still hand out some old files. Then the install fails, the old version stays, and js/update.js tries again later.
-const VERSION = 'f0778a71d401';
+const VERSION = '169ed042b94c';
 const FILES = {
   'index.html': 'b67a92804a48a66f3e10d7a6f39e0d267be79585a618ee1fc25df0e9a42fa568',
-  'app.css': '238f6e86f0585bb9eae5909a479b07f1b47289d0e5f20ed8b8f990fb574b99fe',
+  'app.css': '01627468929bf65d28f84f99748fd6f9ad08d68af229c608eee069e69bd3be0f',
   'manifest.webmanifest': '05872ac8a74bfc5859b10f1009fa8e953b6595f51257f9bb562f66bc871f9f53',
   'fonts/Jost.woff2': '870145b6a67b1b0972ddafb56ecb8c4b366328d0c7111dc5c364ca7053129df8',
-  'js/app.js': 'f3dedc57f58fdd61420d77b747255c16fd6b3be19ad47ffec50593cdce156310',
+  'js/app.js': '9f130125e483ddcb091e525bd74680497669344b40ef68fbd970a4e525d7f5ac',
   'js/art.js': 'be47f21a96aef59764f773d7b15403f4dbccbdbbdf771d356e0068243ee6dfbc',
   'js/chart.js': '7402d70eee38664bc5cd82851a3392ed2a1261b0a94f6e299bc31ef4cc8dd5d4',
   'js/config.js': '006d294ac18bbcdfbd3fe931aecf12deae62c799396139c91c297b96b067b27a',
@@ -20,7 +20,7 @@ const FILES = {
   'js/store.js': '33248cbbf3fb122ba63d07a0ca7b9f2b742e7e709e1ae060b0a528c28e4ade1d',
   'js/update.js': '4354df60a9b81b3338ad1970d89b1ce48d44556005571dfb6b1d476af19c01af',
   'js/vault.js': '1154fe57676dc1e3d922a48094cab5cd197c4162e42109b40076f5c1e24d82c3',
-  'js/viewport.js': 'bc2bdf3e73cd62a87a844ea1acb885acb7ed00e3378efd4a9f73770588c6fa22',
+  'js/viewport.js': 'dcf964d72739a525fb497d6e6f6c32ceaac4fcfef0b8e2c5282f40cfdca3dd70',
   'icons/icon.svg': '0884414d980579306535409fc134ff44010eaf53f663a3e518b0d2641bfb0ab1',
   'icons/icon-180.png': 'f6060dcc998bca425381915e792894012f0dde79f936e85f61c806420c1ce100',
   'icons/own.png': 'f6060dcc998bca425381915e792894012f0dde79f936e85f61c806420c1ce100',
@@ -28,7 +28,7 @@ const FILES = {
   'icons/icon-512.png': '2db05d7701f8944735c02d7edc3d929247694aa86a7e5ac7eb9054a51c3ed264',
   'icons/icon-maskable-512.png': 'c19bd0b103ce8b212f5c109b6505a7e08b51ca90323647b174fd6af2fb8a5687',
   'icons/launch-1179x2556.png': '7d9e80c21f34f285a293dd44de98fee8085d2ded88e38c97519278762eea78ab',
-  'js/version.js': 'ca69c20dccc3dff01b8b9decafbb933268598ab6b236314636b3b17c4d2a91e2',
+  'js/version.js': '5bd249dc85298beb65d20f3d3a173adcbc7292f58e3a9aadda6fc23f0f79e1f9',
 };
 const CACHE = `bal-${VERSION}`;
 const address = (file) => new URL(file, self.registration.scope).href;

@@ -57,20 +57,6 @@ export function moveAccount(state, id, step) {
   return true;
 }
 
-// Hidden accounts don't count. Only one currency can be added up; `left` counts the others.
-export function totals(state) {
-  const accounts = visibleAccounts(state);
-  const currency = accounts.some((a) => a.currency === 'NZD') ? 'NZD' : accounts[0]?.currency ?? 'NZD';
-  const counted = accounts.filter((a) => a.currency === currency);
-  return {
-    currency,
-    available: counted.reduce((sum, a) => sum + a.available, 0),
-    balance: counted.reduce((sum, a) => sum + a.balance, 0),
-    left: accounts.length - counted.length,
-    updatedAt: accounts.reduce((last, a) => (a.updatedAt > last ? a.updatedAt : last), ''),
-  };
-}
-
 // Another link may mean another database: its accounts are then found again by id or name.
 export function unlinkAccounts(state) {
   state.moves = [];
@@ -117,35 +103,6 @@ export function applyMoves(state, moves) {
   const fresh = moves.filter((m) => !known.has(m.id) && known.add(m.id));
   if (fresh.length) state.moves = [...state.moves, ...fresh];
   return fresh.length;
-}
-
-export function goalProgress(state, goal, now = new Date()) {
-  const account = findAccount(state, goal.accountId);
-  if (!account) return null;
-  const left = Math.max(0, goal.target - account.balance);
-  const [y, m, d] = goal.date.split('-').map(Number);
-  // Calendar days through UTC, so daylight saving can't shift the count.
-  const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
-  // A goal from before these were kept: from the first amount that is known here.
-  const first = state.changes.reduce((best, c) => (c.accountId === account.id && (!best || c.at < best.at) ? c : best), null);
-  const since = goal.since ? Date.parse(goal.since) : Date.parse((first?.at ?? now.toISOString()).slice(0, 10));
-  const gone = Math.max(0, Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - since) / 864e5));
-  return {
-    account, left, days, gone,
-    start: goal.start ?? first?.balance ?? 0,
-    elapsed: days <= 0 ? 100 : Math.floor((gone / (gone + days)) * 100),
-    percent: Math.max(0, Math.min(100, Math.floor((account.balance / goal.target) * 100))),
-    perWeek: left && days > 0 ? Math.ceil(left / Math.max(1, days / 7)) : null,
-  };
-}
-
-// "less than 1 week", "3 weeks", "5 months", "2 years"
-export function span(days) {
-  const say = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  if (days < 7) return 'less than 1 week';
-  if (days < 61) return say(Math.floor(days / 7), 'week');
-  if (days < 730) return say(Math.floor(days * 12 / 365), 'month');
-  return say(Math.floor(days / 365), 'year');
 }
 
 export const exportJson = (state) => JSON.stringify({ app: 'bal', ...state }, null, 2);

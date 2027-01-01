@@ -4,8 +4,8 @@ const AHEAD = 1000; // points above and below that are ready before they are see
 // A height in points that is a whole number of the screen's pixels, so that no hairline falls between two.
 export const snap = (points) => Math.max(1, Math.round(points * devicePixelRatio)) / devicePixelRatio;
 
-// items: [{ height, html }] with html() called when the row is needed. Returns a function that takes the list away.
-export function showRows(scroller, host, items) {
+// items: [{ height, html }] with html() called when the row is needed, and ready(box) once it stands in the page. Returns a function that takes the list away.
+export function showRows(scroller, host, items, ready) {
   const tops = [0];
   const whole = (points) => Math.round(points * devicePixelRatio) / devicePixelRatio; // against small errors adding up
   for (const item of items) tops.push(whole(tops[tops.length - 1] + item.height));
@@ -17,6 +17,7 @@ export function showRows(scroller, host, items) {
     const top = box.top - host.getBoundingClientRect().top;
     const from = at(top - AHEAD), to = Math.min(items.length, at(top + box.height + AHEAD) + 1);
     for (const [i, el] of shown) if (i < from || i >= to) { el.remove(); shown.delete(i); }
+    const fresh = [];
     for (let i = from; i < to; i++) {
       if (shown.has(i)) continue;
       const box = document.createElement('div');
@@ -32,7 +33,9 @@ export function showRows(scroller, host, items) {
       for (let j = i + 1; j < to && !next; j++) next = shown.get(j) ?? null;
       host.insertBefore(box, next);
       shown.set(i, box);
+      fresh.push(box);
     }
+    fresh.forEach(ready);
   }
   let waiting = 0;
   const later = () => { waiting ||= requestAnimationFrame(() => { waiting = 0; place(); }); };

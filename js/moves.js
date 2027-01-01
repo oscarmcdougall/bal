@@ -57,34 +57,19 @@ export function accountEntries(state, account) {
 // The entries of several accounts as one list, oldest first, each account's own order kept.
 export const merge = (lists) => lists.flat().map((e, i) => [e, i]).sort(([a, i], [b, j]) => a.time - b.time || i - j).map(([e]) => e);
 
-// Money that really moved: not a balance set by hand, and neither a mistake nor its correction.
-export const isMovement = (e) => !e.kind && !e.corrected && !e.undoes;
-
-// query: { text, way: 'all' | 'in' | 'out', from: 'YYYY-MM-DD' | '' }
-export function filterEntries(entries, { text = '', way = 'all', from = '' }, nameOf = () => '') {
+// The entries with all the words in them. An amount may be written with $ and commas.
+export function filterEntries(entries, text) {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return entries;
   return entries.filter((e) => {
-    if (way === 'in' ? e.amount <= 0 : way === 'out' && e.amount >= 0) return false;
-    if (from && e.date < from) return false;
-    if (!words.length) return true;
     const cents = Math.abs(e.amount);
     const amount = `${Math.floor(cents / 100)}.${two(cents % 100)}`;
-    const all = `${entryTitle(e)} ${e.note ?? ''} ${e.category ?? ''} ${nameOf(e)} ${amount}`.toLowerCase();
+    const all = `${entryTitle(e)} ${e.note ?? ''} ${e.category ?? ''} ${amount}`.toLowerCase();
     return words.every((w) => all.includes(w.replace(/^[-+]?\$?(?=\d)/, '').replace(/,(?=\d{3})/g, '')));
   });
 }
 
 export const entryTitle = (e) => (e.kind === 'start' ? 'First balance' : e.kind === 'set' ? 'Balance updated' : e.undoes ? `Correction: ${e.text}` : e.text);
-
-export function inAndOut(entries) {
-  const sum = { in: 0, out: 0, count: 0 };
-  for (const e of entries) {
-    if (!isMovement(e)) continue;
-    sum.count += 1;
-    sum[e.amount > 0 ? 'in' : 'out'] += e.amount;
-  }
-  return sum;
-}
 
 // "September"; with the year once the same month could be meant twice.
 export function monthName(month, now = new Date()) {
@@ -96,11 +81,4 @@ export function dayName(day, now = new Date()) {
   const date = asDate(day);
   const far = (now.getFullYear() - date.getFullYear()) * 12 + now.getMonth() - date.getMonth();
   return date.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', ...(far > 11 && { year: 'numeric' }) });
-}
-
-export const RANGES = { week: 'Week', month: 'Month', quarter: '3 months', year: 'Year', all: 'All' };
-export function rangeStart(range, now = new Date()) {
-  const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
-  const back = (months) => { const last = new Date(y, m - months + 1, 0).getDate(); return new Date(y, m - months, Math.min(d, last)); };
-  return { week: () => new Date(y, m, d - 7), month: () => back(1), quarter: () => back(3), year: () => back(12), all: () => null }[range]();
 }

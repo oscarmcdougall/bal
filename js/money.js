@@ -8,10 +8,6 @@ export function formatCents(cents, currency = 'NZD') {
   return `${sign}${DOLLARS[currency] ?? `${currency} `}${whole}.${String(abs % 100).padStart(2, '0')}`;
 }
 
-export function formatDelta(cents, currency) {
-  return (cents > 0 ? '+' : '') + formatCents(cents, currency);
-}
-
 // Returns whole cents, or null when the text isn't an amount. Never goes through floating point.
 export function parseCents(text) {
   let s = String(text).trim().replace(/[\s$]/g, '').replace(/^[−–]/, '-');

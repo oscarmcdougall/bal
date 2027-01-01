@@ -15,6 +15,7 @@ export function emptyState() {
     moves: [],
     goals: [],
     cards: [],
+    about: {},
     settings: { hideAmounts: false, initials: '' },
   };
 }
@@ -62,6 +63,7 @@ export function moveAccount(state, id, step) {
 export function unlinkAccounts(state) {
   state.moves = [];
   state.cards = [];
+  state.about = {};
   for (const account of state.accounts) { account.sourceId = null; delete account.remoteHidden; }
 }
 
@@ -89,12 +91,14 @@ export function applySnapshots(state, snapshots, now) {
         account.remoteHidden = item.hidden;
       }
       Object.assign(account, { sourceId: item.id, name: item.name, available: item.available, balance: item.balance, currency: item.currency, updatedAt: item.updatedAt });
+      if (item.details) account.details = item.details; else delete account.details;
       const last = newest(account.id, item.updatedAt);
       if (!isNew && (!last || amounts(last) !== amounts(item))) record(account, item.updatedAt);
       touched.add(account);
     }
   }
   state.cards = snapshots.findLast((s) => s.cards)?.cards ?? state.cards;
+  state.about = snapshots.findLast((s) => s.about)?.about ?? state.about;
   // An amount entered by hand after the database's latest one is overruled now, not in the past.
   for (const account of touched) if (amounts(newest(account.id)) !== amounts(account)) record(account, now);
   return [...touched].filter((a) => before.get(a.id) !== amounts(a)).length;
@@ -107,6 +111,20 @@ export function applyMoves(state, moves) {
   if (fresh.length) state.moves = [...state.moves, ...fresh];
   return fresh.length;
 }
+
+// What an account's Detail shows besides its amounts: { owner?, number?, product?, delivery? }, each a short text.
+export const DETAILS = ['owner', 'number', 'product', 'delivery'];
+// What a movement has beyond its line in the list, by its id: { text?: all of its description, their?: the name of the other account }.
+export const ABOUT = ['text', 'their'];
+const texts = (value, keys, what) => {
+  if (!value || typeof value !== 'object' || Object.keys(value).some((key) => !keys.includes(key) || typeof value[key] !== 'string' || !value[key].trim() || value[key].length > 80)) throw new Error(`${what} are wrong.`);
+  return Object.fromEntries(keys.filter((key) => key in value).map((key) => [key, value[key]]));
+};
+export const checkDetails = (value) => texts(value, DETAILS, 'The details of an account');
+export const checkAbout = (value) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('What is known of movements is wrong.');
+  return Object.fromEntries(Object.entries(value).map(([id, v]) => [id, texts(v, ABOUT, 'What is known of movements')]));
+};
 
 // The owner's cards, only to look at: { id, name, digits: the last four, expires: 'MM/YY', kind, wallet?, links: [{ label, account }] }, account being the database's
 // id of an account or null for none.
@@ -139,6 +157,8 @@ export function importJson(text) {
   const cents = (v, what) => (Number.isSafeInteger(v) ? v : bad(`${what} is not in whole cents`));
   const time = (v, what) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : bad(`${what} has no valid date`));
 
+  const details = (v) => { try { return checkDetails(v); } catch { return bad('the details of an account are wrong'); } };
+
   const state = emptyState();
   state.accounts = raw.accounts.map((a) => ({
     id: str(a?.id, 'an account id'),
@@ -150,6 +170,7 @@ export function importJson(text) {
     tile: TILES.includes(a.tile) ? a.tile : TILES[0],
     hidden: a.hidden === true,
     updatedAt: time(a.updatedAt, 'an account'),
+    ...(a.details && { details: details(a.details) }),
     ...(typeof a.remoteHidden === 'boolean' && { remoteHidden: a.remoteHidden }),
   }));
   const ids = new Set(state.accounts.map((a) => a.id));
@@ -167,11 +188,12 @@ export function importJson(text) {
     name: str(g.name, 'a goal name'),
     accountId: ids.has(g.accountId) ? g.accountId : null,
     target: cents(g.target, 'a target') > 0 ? g.target : bad('a target is not above zero'),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(g.date) && !Number.isNaN(Date.parse(g.date)) ? g.date : bad('a goal has no valid date'),
+    ...(g.date !== undefined && { date: /^\d{4}-\d{2}-\d{2}$/.test(g.date) && !Number.isNaN(Date.parse(g.date)) ? g.date : bad('a goal has no valid date') }),
     ...(Number.isSafeInteger(g.start) && { start: g.start }),
     ...(/^\d{4}-\d{2}-\d{2}$/.test(g.since) && !Number.isNaN(Date.parse(g.since)) && { since: g.since }),
   }));
   try { state.cards = checkCards(raw.cards ?? []); } catch { bad('a card in it is wrong'); }
+  try { state.about = checkAbout(raw.about ?? {}); } catch { bad('a movement in it is wrong'); }
   const s = raw.settings ?? {};
   state.settings.hideAmounts = s.hideAmounts === true;
   if (typeof s.initials === 'string') state.settings.initials = s.initials.slice(0, 3);

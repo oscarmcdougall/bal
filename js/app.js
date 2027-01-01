@@ -12,6 +12,7 @@ import { VERSION } from './version.js';
 import { fitScreen } from './viewport.js';
 import { showRows, snap } from './rows.js';
 import { cardsHtml, cardHtml } from './cards.js';
+import { emptyHtml, openedHtml, detailHtml, goalHtml } from './account.js';
 import { createSheet } from './sheet.js';
 import { startCover } from './cover.js';
 import { createStack } from './stack.js';
@@ -102,17 +103,27 @@ const accountOf = (e) => M.findAccount(store.state, e.accountId);
 const MONTH = snap(48), ROW = snap(182 / 3); // points, as in the bank's list
 for (const [name, points] of [['--px', 2 / 3], ['--px1', 1 / 3]]) document.documentElement.style.setProperty(name, `${snap(points)}px`);
 
-function moveHtml(e) {
+function moveHtml(e, opened = false) {
   const { currency } = accountOf(e);
-  return `<div class="mv"><span class="l"><span class="what">${esc(V.entryTitle(e))}</span><span class="day">${V.dayName(e.date)}</span></span>
-    <span class="r"><span>${money(e.amount, currency)}</span><span class="after">${money(e.after, currency)}</span></span>${ICON.chevron}</div>`;
+  return `<button class="mv" data-do="fold" data-id="${esc(e.id)}" aria-expanded="${opened}"><span class="l"><span class="what">${esc(opened ? V.entryTitle(e).replace(/- /g, '-\u2060\u00a0') : V.entryTitle(e))}</span><span class="day">${V.dayName(e.date)}</span></span>
+    <span class="r"><span>${money(e.amount, currency)}</span><span class="after">${money(e.after, currency)}</span></span>${ICON.chevron}</button>`;
+}
+const openHtml = (e) => `<div class="opened">${moveHtml(e, true)}${openedHtml(e, V.entryTitle(e), esc)}</div>`;
+// How high it gets: its name may take several lines.
+function heightOf(host, html) {
+  const box = Object.assign(document.createElement('div'), { className: 'slot', innerHTML: html });
+  box.style.visibility = 'hidden';
+  host.append(box);
+  const { height } = box.firstElementChild.getBoundingClientRect();
+  box.remove();
+  return snap(height);
 }
 
 // A name that is too long ends in dots right after a letter, as in the bank's list; the browser's own would leave a space before them.
 const pen = document.createElement('canvas').getContext('2d');
 function cutName(box) {
   const el = box.querySelector('.what');
-  if (!el || el.scrollWidth <= el.clientWidth) return;
+  if (!el || el.closest('.opened') || el.scrollWidth <= el.clientWidth) return;
   const full = el.textContent, text = full.toUpperCase(), width = el.getBoundingClientRect().width;
   const { fontWeight, fontSize, fontFamily } = getComputedStyle(el);
   pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
@@ -128,7 +139,7 @@ function drawRows(view) {
   view.clear?.();
   const entries = view.id ? entriesOf(M.findAccount(store.state, view.id)) : allEntries().slice(-CHANGES);
   const found = view.query ? V.filterEntries(entries, view.query) : entries;
-  const items = [];
+  const host = view.el.querySelector('.rows'), items = [];
   let month = '';
   for (let i = found.length - 1; i >= 0; i--) {
     const e = found[i];
@@ -138,11 +149,11 @@ function drawRows(view) {
       if (items.length) items[items.length - 1].last = true;
       items.push({ height: MONTH, html: () => `<h2 class="month">${title}</h2>` });
     }
+    if (view.opened === e.id) { items.push({ height: heightOf(host, openHtml(e)), html: () => openHtml(e) }); continue; }
     const item = { height: ROW, last: false, html: () => moveHtml(e).replace('class="mv"', `class="mv${item.last ? ' last' : ''}"`) };
     items.push(item);
   }
   if (items.length) items[items.length - 1].last = true;
-  const host = view.el.querySelector('.rows');
   host.textContent = '';
   view.clear = showRows(view.el.querySelector('.scroll'), host, items, cutName);
 }
@@ -152,11 +163,11 @@ const searchHtml = (view) => `<div class="search"><label>${ICON.search}<input ty
 
 const PARTS = { past: 'Past', future: 'Future', detail: 'Detail', goal: 'Goal' };
 
-// Future and Goal are empty: nothing here has a date ahead, and how the bank shows a goal isn't known. Goals that were set stay in the data.
 function accountBody(view, account) {
   if (view.part === 'past') return '<div class="rows" role="list"></div>';
-  if (view.part !== 'detail') return '';
-  return `<ul class="list">${factHtml('Name', esc(account.name))}${factHtml('Balance', money(account.balance, account.currency))}${factHtml('Available', money(account.available, account.currency))}</ul>`;
+  if (view.part === 'future') return emptyHtml('You have no payments scheduled over the next fortnight'); // nothing here has a date ahead
+  if (view.part === 'detail') return detailHtml(account, { esc, money });
+  return goalHtml(store.state.goals.filter((g) => g.accountId === account.id), account, { esc, money });
 }
 
 const CANNOT = 'Bal can’t do this. Use your bank’s app.';
@@ -201,7 +212,7 @@ function barHtml(view, title) {
   const button = (act, name, icon, more = '') => `<button class="round${more}" data-do="${act}" aria-label="${name}">${icon}</button>`;
   if (!big(view)) {
     return `<header class="bar small">${button('back', 'Back', ICON.back, ' back')}<h1 tabindex="-1">${esc(title)}</h1><div class="actions">
-      ${view.name === 'account' ? `${view.part === 'past' ? button('search', 'Search', ICON.search) : ''}<button class="round" data-do="menu" data-id="${esc(view.id)}" aria-label="Options">${ICON.more}</button>` : ''}</div></header>`;
+      ${view.name === 'account' ? `${view.part === 'past' ? button('search', 'Search', ICON.search) : view.part === 'detail' ? button('cannot', 'Share', ICON.share) : ''}<button class="round" data-do="menu" data-id="${esc(view.id)}" aria-label="Options">${ICON.more}</button>` : ''}</div></header>`;
   }
   const actions = `${view.name === 'accounts' ? button('arrange', 'Arrange accounts', ICON.squares) + button('changes', 'Latest changes', ICON.bell) : ''}<button class="round initials" data-do="tab" data-id="more" aria-label="More">${esc(settings().initials) || ICON.person}</button>`;
   return `<header class="bar big"><div class="actions">${actions}</div><h1 tabindex="-1">${esc(title)}</h1></header>`;
@@ -373,6 +384,20 @@ function arranged(act, id) {
   $('#arrange').innerHTML = arrangeList();
   const buttons = [...$('#arrange').querySelectorAll('button')].filter((b) => b.dataset.id === id);
   (buttons.find((b) => b.dataset.do === act && !b.disabled) ?? buttons.at(-1)).focus({ preventScroll: true });
+}
+
+function goalSheet(id) {
+  const account = M.findAccount(store.state, stack.top().id), goal = store.state.goals.find((g) => g.id === id);
+  openSheet(goal ? 'Edit goal' : 'Add a goal', `<label class="field"><span>Name</span><input name="name" maxlength="40" autocomplete="off" value="${esc(goal?.name ?? '')}"></label>${moneyField('target', 'Amount', goal?.target ?? null, false)}
+    ${ERROR}<button class="main">Save</button>${goal ? `<button type="button" class="danger" data-do="delete-goal" data-id="${esc(id)}">Delete goal</button>` : ''}`, (form) => {
+    const target = readMoney('target'), name = form.get('name').trim();
+    if (!name) return fail('Give the goal a name.');
+    if (!(target > 0)) return fail('Enter an amount above zero.');
+    if (goal) Object.assign(goal, { name, target });
+    else store.state.goals.push({ id: M.newId(), accountId: account.id, name, target });
+    closeSheet();
+    commit();
+  });
 }
 
 function initialsSheet() {
@@ -573,7 +598,7 @@ const ACTIONS = {
   part: (id, button) => {
     const view = stack.top();
     if (view.part === id) return;
-    Object.assign(view, { part: id, query: null });
+    Object.assign(view, { part: id, query: null, opened: null });
     chooseSeg(button);
     view.el.querySelector('.scroll').scrollTop = 0;
     const seg = button.parentElement;
@@ -587,6 +612,21 @@ const ACTIONS = {
     draw(view);
     view.el.querySelector('[name=search]')?.focus({ preventScroll: true });
   },
+  // One movement at a time lies open, and the one that was touched stays under the finger.
+  fold: (id, button) => {
+    const view = stack.top(), scroller = view.el.querySelector('.scroll'), at = button.getBoundingClientRect().top;
+    view.opened = view.opened === id ? null : id;
+    drawRows(view);
+    const row = [...view.el.querySelectorAll('.mv')].find((b) => b.dataset.id === id);
+    if (!row) return;
+    scroller.scrollTop += row.getBoundingClientRect().top - at;
+    row.focus({ preventScroll: true });
+  },
+  copy: async (key) => {
+    try { await navigator.clipboard.writeText(M.findAccount(store.state, stack.top().id).details[key]); } catch { toast('This couldn’t be copied.'); }
+  },
+  goal: (id) => goalSheet(id),
+  'delete-goal': (id) => { store.state.goals = store.state.goals.filter((g) => g.id !== id); closeSheet(); commit(); },
   menu: menuSheet,
   add: () => accountSheet(null),
   edit: accountSheet,

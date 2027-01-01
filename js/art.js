@@ -28,6 +28,12 @@ export const SPINNER = `<svg class="spinner" viewBox="0 0 35 35" aria-hidden="tr
 
 const DOLLAR = '<path stroke-width="1.7" d="M14.7 9.5Q14.3 8 12.1 8T9.5 9.9Q9.5 11.4 12.1 11.9T14.8 13.9Q14.8 15.8 12.1 15.8T9.3 14.1M12.1 6.8V8M12.1 15.8V17"/>';
 
+// An empty glass with a straw.
+export const GLASS = `<svg width="76" height="88" viewBox="0 0 76 88" aria-hidden="true"><g fill="none" stroke="#fff"><path d="M4.9 20.3 9.8 79.5M47.2 20.3 42.1 79.5" stroke="#d0d0d0" stroke-width="1"/><path d="M4.9 19.8A21.1 6 0 0 1 47.2 19.8" stroke-width="1.5"/></g>
+  <path d="M9.6 78.6V80.3C10.5 84 17 85.6 26 85.6S41.5 84 42.4 80.3V78.6C40.5 81.8 34 83.2 26 83.2S11.5 81.8 9.6 78.6z" fill="#fff"/><ellipse cx="26.4" cy="76.8" rx="12.9" ry="4.2" fill="#484848"/>
+  <g fill="none" stroke-linejoin="round"><path d="M13.3 77.2 45.3 15.6Q51.2 3.4 60.6 8.9L70.7 15.9" stroke="${M}" stroke-width="4.5"/><path d="M13.9 76.1 45.3 15.6Q51.2 3.4 60.6 8.9L69.7 15.2" stroke="#000" stroke-width="2.5"/></g>
+  <path d="M4.9 19.8A21.1 6 0 0 0 47.2 19.8" fill="none" stroke="#fff" stroke-width="1.2"/></svg>`;
+
 export const ICON = {
   // Four squares, the first with a round corner and the last with its corner taken out; and a bell.
   squares: icon('<path d="M2.85 10H10V2.85H4.9Q2.85 2.85 2.85 4.9zM14 2.85H21.15V10H14zM2.85 14H10V21.15H2.85zM21.15 20.1V14H14V21.15H20.1"/>'),
@@ -43,6 +49,9 @@ export const ICON = {
   person: icon('<circle cx="12" cy="8" r="4.5"/><path d="M3.5 21.5a8.5 8.5 0 0 1 17 0"/>'),
   back: icon('<path d="M22.2 12.35H3.6M11.1 4.85l-7.5 7.5 7.5 7.5"/>'),
   search: icon('<circle cx="9.5" cy="9" r="7"/><path d="m14.6 14 8 8"/>'),
+  share: icon('<path d="M7.1 6.5 12.05 1.55 17 6.5M12.05 1.7V16M4.15 10.7V22H19M20.2 21V10.7"/>').replace('class="i"', 'class="i share"'),
+  copy: icon('<path d="M15.2 6.3V1.9H4.2Q2.2 1.9 2.2 3.9V15.1H6.3M22.3 21V9H11.3Q9.3 9 9.3 11V21.9H21.2"/>'),
+  camera: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="#1AE480"/><path d="M5.3 6.3H7.2L8.4 5H13.1L14.3 6.3H16.7Q18.2 6.3 18.2 7.8V14.5Q18.2 16 16.7 16H5.3Q3.8 16 3.8 14.5V7.8Q3.8 6.3 5.3 6.3z" fill="#000"/><circle cx="10.9" cy="11.1" r="2.9" fill="none" stroke="#1AE480" stroke-width="1"/><circle cx="15.6" cy="8.8" r=".8" fill="#1AE480"/></svg>',
   chevron: icon('<path d="m9 5 7 7-7 7"/>', 18),
   // More
   messages: icon('<path d="M21.95 18.7V3.65H3.6Q1.75 3.65 1.75 5.5V19.85H20.7M2.2 5.2 11.85 12.7 21.9 5.2"/>'),

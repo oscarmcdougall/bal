@@ -41,7 +41,7 @@ export function inForce(moves) {
 // were entered on this phone, or came before the database knew movements, follow from the kept balances.
 export function accountEntries(state, account) {
   const own = inForce(state.moves.filter((m) => m.account === account.sourceId));
-  const entries = own.map((m) => ({ ...m, accountId: account.id }));
+  const entries = own.map((m) => ({ ...m, ...state.about[m.id], accountId: account.id }));
   let sum = own.reduce((total, m) => total + m.amount, 0);
   const until = own.reduce((last, m) => (m.at > last ? m.at : last), '');
   const changes = state.changes.filter((c) => c.accountId === account.id && c.at > until).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
@@ -80,7 +80,7 @@ export function filterEntries(entries, text) {
   return entries.filter((e) => {
     const cents = Math.abs(e.amount);
     const amount = `${Math.floor(cents / 100)}.${two(cents % 100)}`;
-    const all = `${entryTitle(e)} ${e.note ?? ''} ${e.category ?? ''} ${amount}`.toLowerCase();
+    const all = `${entryTitle(e)} ${e.their ?? ''} ${e.note ?? ''} ${e.category ?? ''} ${amount}`.toLowerCase();
     return words.every((w) => all.includes(w.replace(/^[-+]?\$?(?=\d)/, '').replace(/,(?=\d{3})/g, '')));
   });
 }

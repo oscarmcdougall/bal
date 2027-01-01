@@ -65,6 +65,12 @@ h1, h2, h3 { font-weight: 600; }
 .sum b { font: 550 28px/31px Title, Futura, sans-serif; letter-spacing: -.97px; margin-left: -2.6px; color: #f2f2f2; }
 .sum2 { font-size: 12px; line-height: 17px; color: #b2b2b2; height: 24.5px; padding-top: .6px; }
 
+/* They scroll up under the bar until only the tabs are left, which stay. What is pulled down shows their colour above them. */
+.top { position: sticky; top: calc(-169px / 3); z-index: 2; }
+.top::before { content: ""; position: absolute; inset: auto 0 100%; height: 60vh; background: var(--bar); }
+.v-account .bar h1 { transform: translateY(calc(var(--up, 0) * -9.6px)); }
+.small-sum { position: absolute; left: 96px; right: 96px; top: calc(var(--top) + 20.6px); font-size: 12px; line-height: 17px; text-align: center; white-space: nowrap; color: #ccd0cf; opacity: calc(2 * var(--up, 0) - 1); }
+
 /* Segmented control */
 .seg { --tw: calc(100% / var(--n) - 5.25px); position: relative; display: flex; height: 32px; margin: 0 16px; border-radius: 9px; background: #303032; }
 .n3 { --n: 3; } .n4 { --n: 4; } .n5 { --n: 5; }
@@ -88,8 +94,14 @@ h1, h2, h3 { font-weight: 600; }
 
 /* Movements */
 .rows { position: relative; }
+/* A month with its heading. The heading's lower part stays in sight while the rows pass beneath it; the line under it is the rows'. */
+.section { position: relative; }
 .slot { position: absolute; left: 0; right: 0; contain: layout size; }
-.month { height: 100%; padding: 26px 16px 0; font-size: 13px; line-height: 16px; font-weight: 400; text-transform: uppercase; color: #f1f1f1; background: var(--ground); border-bottom: var(--px) solid var(--hair2); }
+.slot.head-slot { position: sticky; top: calc(var(--tabs, 0px) + 25.7px - 48px + var(--px)); z-index: 1; height: calc(48px - var(--px)); }
+.section:has(> .head-slot)::before { content: ""; position: absolute; left: 0; right: 0; top: calc(48px - var(--px)); height: var(--px); background: var(--hair2); }
+.v-account { --tabs: 48px; }
+.v-account.searching { --tabs: calc(48px + 60px + var(--px)); }
+.month { height: 100%; padding: 26px 16px 0; font-size: 13px; line-height: 16px; font-weight: 400; text-transform: uppercase; color: #f1f1f1; background: var(--ground); }
 .mv { position: relative; display: flex; align-items: flex-start; width: 100%; height: 100%; padding: 11.7px 17px 0 16px; text-align: left; }
 .fold { position: relative; height: 100%; background: var(--bar); }
 .mv::after { content: ""; position: absolute; left: 16px; right: 0; bottom: 0; border-bottom: var(--px) solid var(--hair2); }

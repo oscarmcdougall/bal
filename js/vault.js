@@ -20,9 +20,9 @@ export async function openVault(secret, book = '') {
     book: (name) => openVault(secret, name),
     token, // shown to the database to be let in
     hash, // what the database keeps of it
-    // For the address of the Home Screen icon, which others get to see: opens that picture and nothing else.
-    async icon() {
-      const own = toB64u(new Uint8Array(await crypto.subtle.deriveBits(derivation('bal/icon/v1'), root, 256)));
+    // For the address of a picture that iOS fetches, 'icon' or 'launch', which others get to see: opens that picture and nothing else.
+    async icon(name = 'icon') {
+      const own = toB64u(new Uint8Array(await crypto.subtle.deriveBits(derivation(`bal/${name}/v1`), root, 256)));
       return { token: own, hash: await hashOf(own) };
     },
     async seal(n, value) {

@@ -1,9 +1,9 @@
 // Where amounts come from once the app has its private link: sealed snapshots from the database, opened here.
-// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt, details? }], icon?, initials?, cards?, about?, payees?, moves? }, amounts in whole
-// cents. moves counts the rows of each book with movements (js/moves.js), which are rows of their own in the same table. icon is there only when it changed (and once in a while again): a data: address, or null for none.
+// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt, details? }], icon?, launch?, initials?, cards?, about?, payees?, moves? }, amounts in whole
+// cents. moves counts the rows of each book with movements (js/moves.js), which are rows of their own in the same table. icon is there only when it changed (and once in a while again): a data: address, or null for none; launch is the mark in the launch picture, the same way.
 import { DATABASE } from './config.js';
 import { TILES, checkCards, checkDetails, checkAbout, checkPayees } from './model.js';
-import { isIcon } from './icon.js';
+import { isIcon, isMark } from './icon.js';
 import { checkMoves } from './moves.js';
 
 // "…/#k=<43 characters>", or only the key.
@@ -67,6 +67,10 @@ export function checkSnapshot(value) {
   if (value.icon !== undefined) {
     if (value.icon !== null && !isIcon(value.icon)) throw new Error('The icon is wrong.');
     out.icon = value.icon;
+  }
+  if (value.launch !== undefined) {
+    if (value.launch !== null && !isMark(value.launch)) throw new Error('The launch picture is wrong.');
+    out.launch = value.launch;
   }
   if (value.initials !== undefined) {
     if (value.initials !== null && !isInitials(value.initials)) throw new Error('The initials are wrong.');

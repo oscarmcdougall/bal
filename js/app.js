@@ -6,7 +6,7 @@ import { openVault } from './vault.js';
 import { openLink, prepareIcon } from './link.js';
 import { openStore } from './store.js';
 import { tileSvg, TILE_NAMES, ICON, SPINNER } from './art.js';
-import { showIcon, keepIcon, findAddress, keptAddress, keptPicture } from './icon.js';
+import { showIcon, keepIcon, findAddress, keptPicture, readyPictures } from './icon.js';
 import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
 import { fitScreen } from './viewport.js';
@@ -149,6 +149,15 @@ function cutName(box) {
   el.textContent = `${text.slice(0, end).trimEnd()}…`;
 }
 
+// Down to where the list is covered: by the top of an account and by the heading that stays in sight.
+const HEADING = 25.7; // points of it, as in app.css
+const coverOf = ({ el }) => (el.querySelector('.top') ?? el.querySelector('.head')).getBoundingClientRect().bottom + HEADING;
+
+// The top of an account goes up with the list until only its tabs are left; its amount is then under the title. view.el has --up, 0 to 1.
+const UP = 169 / 3; // points, as in app.css
+const markUp = ({ el }) => el.style.setProperty('--up', Math.min(1, Math.max(0, el.querySelector('.scroll').scrollTop / UP)));
+const toTop = ({ el }) => { const scroller = el.querySelector('.scroll'); scroller.scrollTop = el.querySelector('.top') ? Math.min(scroller.scrollTop, UP) : 0; };
+
 // Puts the list into .rows, by the search of this screen, newest first.
 // view.opened is the movement that lies open. view.folds has, by id, each one that is open or on its way: { fold, sizes }.
 function drawRows(view) {
@@ -163,7 +172,7 @@ function drawRows(view) {
       section = V.sectionOf(e.date);
       const title = V.sectionName(section);
       if (items.length) items[items.length - 1].last = true;
-      items.push({ height: MONTH, html: () => `<h2 class="month">${title}</h2>` });
+      items.push({ head: true, height: MONTH, html: () => `<h2 class="month">${title}</h2>` });
     }
     if (view.opened === e.id) folds.set(e.id, { fold: startFold(true), sizes: sizesOf(host, e) });
     const item = { e, height: folds.get(e.id)?.sizes.all ?? ROW, last: false, html: () => (folds.has(e.id) ? openHtml(e) : shutHtml(e, item.last)) };
@@ -204,7 +213,7 @@ function drawRows(view) {
     back = null;
     if (before) {
       turnFold(before.fold, false);
-      back = { it: before, from: before.fold.p, top: scroller.scrollTop, edge: host.getBoundingClientRect().top + rows.top(at.get(view.opened)) - scroller.getBoundingClientRect().top };
+      back = { it: before, from: before.fold.p, top: scroller.scrollTop, edge: host.getBoundingClientRect().top + rows.top(at.get(view.opened)) - coverOf(view) };
     }
     view.opened = open ? id : null;
     if (!folds.has(id)) folds.set(id, { fold: startFold(false), sizes: sizesOf(host, items[at.get(id)].e) });
@@ -273,7 +282,7 @@ function moreView() {
 function settingsView() {
   const s = settings();
   const source = !link.secret ? 'By hand' : link.checkedAt ? `Your database, checked ${when(link.checkedAt)}` : 'Your database, not checked yet';
-  const version = updateLine || `Version ${VERSION.slice(0, 7)}${keptPicture() && !keptAddress() ? ', icon not ready yet' : ''}`;
+  const version = updateLine || `Version ${VERSION.slice(0, 7)}${(keptPicture() || keptPicture('launch')) && !readyPictures() ? ', icon not ready yet' : ''}`;
   const notice = store.notice || (store.saved ? '' : 'Storage is blocked here: nothing is kept when Bal closes.');
   const group = (...rows) => `<ul class="lines">${rows.join('')}</ul>`;
   return group(rowHtml('hide-amounts', 'Hide amounts', '', '<span class="switch"></span>', ` role="switch" aria-checked="${s.hideAmounts}"`), ...(link.secret ? [] : [rowHtml('add', 'Add an account')]))
@@ -303,10 +312,10 @@ const SCREENS = { accounts: accountsView, changes: () => '<div class="rows" role
   transfer: (view) => transferHtml(seen(view.from), seen(view.to), tools), pay: (view) => payHtml(seen(view.from), tools), tax: taxHtml, future: futureHtml, debits: debitsHtml, payees: (view) => payeesHtml(payees(view), esc) };
 const big = (view) => Object.hasOwn(TABS, view.name);
 
-function barHtml(view, title) {
+function barHtml(view, title, small = '') {
   const button = (act, name, icon, more = '') => `<button class="round${more}" data-do="${act}" aria-label="${name}">${icon}</button>`;
   if (!big(view)) {
-    return `<header class="bar small">${button('back', 'Back', ICON.back, ' back')}<h1 tabindex="-1">${esc(title)}</h1><div class="actions">
+    return `<header class="bar small">${button('back', 'Back', ICON.back, ' back')}<h1 tabindex="-1">${esc(title)}</h1>${small}<div class="actions">
       ${view.name === 'account' ? `${view.part === 'past' ? button('search', 'Search', ICON.search) : view.part === 'detail' ? button('cannot', 'Share', ICON.share) : ''}<button class="round" data-do="menu" data-id="${esc(view.id)}" aria-label="Options">${ICON.more}</button>` : view.name === 'payees' ? '<button class="word" data-do="cannot">Add</button>' : ''}</div></header>`;
   }
   const actions = `${view.name === 'accounts' ? button('arrange', 'Arrange accounts', ICON.squares) + button('changes', 'Latest changes', ICON.bell) : ''}<button class="round initials" data-do="tab" data-id="more" aria-label="More">${esc(settings().initials) || ICON.person}</button>`;
@@ -325,21 +334,28 @@ function draw(view) {
   const under = view.name === 'future' ? monthHtml(new Date()) : view.name === 'payees' ? payeeTop(view.find ?? '', esc) : view.name === 'account' ? `<div class="under"><p class="sum"><small>AVAIL:</small> <b>${money(account.available, account.currency)}</b></p><p class="sum2">BAL: ${money(account.balance, account.currency)}</p>${segHtml('part', PARTS, view.part, 'What to show')}</div>` : '';
   const body = account ? accountBody(view, account) : card ? cardHtml(card, esc, nameOfLinked) : SCREENS[view.name](view);
   const padded = view.name === 'accounts' ? ' pad' : '';
-  const html = `${barHtml(view, title)}${under}${view.query === null || view.query === undefined ? '' : searchHtml(view)}`;
+  const search = view.query === null || view.query === undefined ? '' : searchHtml(view);
+  const html = account ? barHtml(view, title, `<p class="small-sum" aria-hidden="true">AVAIL: ${money(account.available, account.currency)}</p>`) : `${barHtml(view, title)}${under}${search}`;
   if (!scroller) {
-    view.el.innerHTML = `<div class="head"></div><div class="scroll"><div class="pull" aria-hidden="true">${SPINNER}</div>${big(view) ? `<div class="large-title" aria-hidden="true"><p>${esc(title)}</p></div>` : ''}<div class="view"></div></div>`;
+    view.el.innerHTML = `<div class="head"></div><div class="scroll">${account ? '<div class="top"></div>' : ''}<div class="pull" aria-hidden="true">${SPINNER}</div>${big(view) ? `<div class="large-title" aria-hidden="true"><p>${esc(title)}</p></div>` : ''}<div class="view"></div></div>`;
     view.el.classList.add(`v-${view.name}`);
     if (FULL.includes(view.name)) view.el.classList.add('full');
     if (view.name === 'payees') bindIndex(view);
     bindPull(view);
+    if (account) view.el.querySelector('.scroll').addEventListener('scroll', () => markUp(view), { passive: true });
   }
   view.el.querySelector('.head').innerHTML = html;
+  if (account) {
+    view.el.querySelector('.top').innerHTML = under + search;
+    view.el.classList.toggle('searching', Boolean(search));
+  }
   const inside = view.el.querySelector('.view');
   inside.className = `view${padded}`;
   inside.innerHTML = body;
   if (view.name === 'payees') view.el.querySelector('.index').innerHTML = indexHtml(payees(view), esc);
   if (inside.querySelector('.rows')) drawRows(view);
   view.el.querySelector('.scroll').scrollTop = kept;
+  if (account) markUp(view);
   view.scroll = null;
 }
 
@@ -380,14 +396,14 @@ function commit({ byHand = true } = {}) {
 
 // Only for a tap or a pull that came to nothing.
 let toastTimer;
-function toast(text) {
+function toast(text, stays = false) {
   const el = $('#toast');
   // A modal sheet covers the page, so the message goes inside it while one is open.
   (slider.isOpen ? sheet : document.body).append(el);
   el.textContent = text;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  if (!stays) toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
 }
 
 // ---- Sheets ----
@@ -601,7 +617,9 @@ async function refresh({ quiet = false } = {}) {
     if (store.saved) { link.save(); store.movesLost = false; }
     const icon = snapshots.findLast((s) => s.icon !== undefined)?.icon;
     if (icon !== undefined) keepIcon(icon);
-    findAddress(vault).then((found) => found && secret === link.secret && reloadForIcon());
+    const mark = snapshots.findLast((s) => s.launch !== undefined)?.launch;
+    if (mark !== undefined) keepIcon(mark, 'launch');
+    findAddress(vault).then((found) => { if (secret === link.secret) { if (found) reloadForIcon(); else sayReady(); } });
   } catch (error) {
     if (secret !== link.secret) return;
     const since = link.checkedAt ? ` Amounts as of ${when(link.checkedAt)}.` : '';
@@ -617,6 +635,16 @@ async function refresh({ quiet = false } = {}) {
 
 // Safari collects a page's icons while it loads. So after the first fetch of a picture the page loads once more, with it.
 // An icon that is already on the Home Screen never changes: it has to be added again.
+const atLoad = SINGLE ? '' : readyPictures()?.join();
+let said = false;
+// In Safari, before Bal is added: iOS takes the pictures at that moment, from the links as they were when the page loaded. So this is
+// said only once the newest pictures have been asked for and every one of them was linked to from the start.
+function sayReady() {
+  const ready = readyPictures();
+  if (STANDALONE || said || !ready || ready.join() !== atLoad) return;
+  said = true;
+  toast(ready.length > 1 ? 'Your own icon and launch picture are ready. You can add Bal now.' : `Your own ${ready[0] === 'icon' ? 'icon' : 'launch picture'} is ready. You can add Bal now.`, true);
+}
 async function reloadForIcon() {
   if (STANDALONE) return;
   while (sheet.open) await new Promise((done) => setTimeout(done, 300));
@@ -626,6 +654,7 @@ async function reloadForIcon() {
 function connect(secret) {
   if (!link.connect(secret)) return;
   keepIcon(null);
+  keepIcon(null, 'launch');
   prepareIcon(link, STANDALONE);
   render();
   refresh();
@@ -736,7 +765,7 @@ const ACTIONS = {
     if (view.part === id) return;
     Object.assign(view, { part: id, query: null, opened: null });
     chooseSeg(button);
-    view.el.querySelector('.scroll').scrollTop = 0;
+    toTop(view);
     const seg = button.parentElement;
     draw(view);
     // The control that was touched stays, so its thumb can slide.
@@ -764,6 +793,7 @@ const ACTIONS = {
   disconnect: () => confirmSheet('Disconnect?', 'The amounts stay as they are now and you change them by hand. To connect again you need the private link.', 'Disconnect', () => {
     link.disconnect();
     keepIcon(null);
+    keepIcon(null, 'launch');
     history.replaceState(null, '', location.pathname + location.search);
     prepareIcon(link, STANDALONE);
     commit();
@@ -806,7 +836,7 @@ $('#screens').addEventListener('input', ({ target }) => {
   }
   if (target.name !== 'search' || typeof view.query !== 'string') return;
   view.query = target.value;
-  view.el.querySelector('.scroll').scrollTop = 0;
+  toTop(view);
   drawRows(view);
 });
 $('#screens').addEventListener('keydown', (event) => { if (event.key === 'Enter' && ['search', 'payee'].includes(event.target.name)) event.target.blur(); });

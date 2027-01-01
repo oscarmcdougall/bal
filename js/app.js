@@ -1,0 +1,528 @@
+import * as M from './model.js';
+import { formatCents, formatDelta, parseCents } from './money.js';
+import { fetchSnapshots, secretFrom, Offline } from './sources.js';
+import { openVault } from './vault.js';
+import { openLink, prepareIcon } from './link.js';
+import { openStore } from './store.js';
+import { tileSvg, TILE_NAMES, ICON } from './art.js';
+import { chartHtml, bindChart } from './chart.js';
+
+const SINGLE = globalThis.BAL_SINGLE === true; // the one-file version: no database, no service worker
+const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const $ = (selector) => document.querySelector(selector);
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const now = () => new Date().toISOString();
+
+const store = openStore(now);
+const link = openLink(SINGLE ? { hash: '' } : location, STANDALONE);
+const ui = { tab: 'accounts', account: null, page: null }; // page: a screen inside a tab, now only 'goals' in More
+const settings = () => store.state.settings;
+const MASK = '$••••';
+
+// ---- Text ----
+
+const money = (cents, currency) => (settings().hideAmounts ? MASK : formatCents(cents, currency));
+const spoken = (cents, currency) => (settings().hideAmounts ? 'hidden' : formatCents(cents, currency));
+const avail = (cents, currency) => `<span class="${cents > 0 && !settings().hideAmounts ? 'plus' : ''}">${money(cents, currency)}</span>`;
+const clock = (date) => date.toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit' });
+
+function when(iso) {
+  const date = new Date(iso), today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return `today, ${clock(date)}`;
+  if (date.toDateString() === yesterday.toDateString()) return `yesterday, ${clock(date)}`;
+  const year = date.getFullYear() === today.getFullYear() ? undefined : 'numeric';
+  return `${date.toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year })}, ${clock(date)}`;
+}
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// ---- Screens ----
+
+const TABS = { accounts: 'Accounts', moves: 'Pay & Transfer', cards: 'Cards', more: 'More' };
+
+const spokenAccount = (a) => `${esc(a.name)}. Available ${spoken(a.available, a.currency)}. Balance ${spoken(a.balance, a.currency)}.`;
+
+function noAccounts() {
+  if (link.secret && !store.state.accounts.length) return '<div class="panel empty"><b>Connected</b>Your accounts appear here as soon as they are fetched. Pull down to try again.</div>';
+  if (store.state.accounts.length) return '<div class="panel empty"><b>All your accounts are hidden</b>Show them again under More.</div>';
+  return `<div class="panel empty"><b>Welcome to Bal</b>Keep an eye on your balances, all in one place. Add an account, or import a Bal file you already have. Everything stays on this device.</div>
+    <button class="main" data-do="add">Add an account</button><button class="quiet" data-do="import">Import</button>${SINGLE ? '' : '<button class="quiet" data-do="link">Paste private link</button>'}`;
+}
+
+function accountsView() {
+  const shown = M.visibleAccounts(store.state);
+  if (!shown.length) return noAccounts();
+  const cards = shown.map((a) => `<li class="card">
+    <button class="open" data-do="detail" data-id="${esc(a.id)}" aria-label="${spokenAccount(a)}">
+      <span class="tile">${tileSvg(a.tile)}</span>
+      <span class="text"><span class="name">${esc(a.name)}</span>
+      <span class="avail">${avail(a.available, a.currency)} <small>AVAIL</small></span>
+      <span class="bal">${money(a.balance, a.currency)} BAL</span></span>
+    </button>
+    <button class="menu" data-do="menu" data-id="${esc(a.id)}" aria-label="Options for ${esc(a.name)}"><span>${ICON.cardDots}</span></button>
+  </li>`).join('');
+  // Sections per account (stats) can follow the list here: the page scrolls and .panel gives them their look.
+  return `<ul class="cards">${cards}</ul>`;
+}
+
+function cardsView() {
+  const shown = M.visibleAccounts(store.state);
+  if (!shown.length) return noAccounts();
+  return `<ul class="cards">${shown.map((a) => `<li><button class="large" data-do="detail" data-id="${esc(a.id)}" aria-label="${spokenAccount(a)}">
+    <span class="tile">${tileSvg(a.tile)}</span>
+    <span class="foot"><span class="name">${esc(a.name)}</span><span class="avail">${avail(a.available, a.currency)} <small>AVAIL</small></span></span>
+  </button></li>`).join('')}</ul>`;
+}
+
+// One figure with its line underneath; before a second value exists it says so instead of drawing one.
+function valuePanel(title, points, current, currency, emptyText) {
+  const last = points[points.length - 1];
+  const body = points.length < 2
+    ? `<div class="empty"><b>No line yet</b>${emptyText}</div>`
+    : settings().hideAmounts
+      ? '<div class="empty"><b>Line hidden</b>Show your amounts to see it.</div>'
+      : chartHtml(points, `${esc(title)}: from ${formatCents(points[0].value, currency)} to ${formatCents(last.value, currency)} over ${plural(points.length, 'value')}. All changes are listed below.`, currency);
+  return `<section class="panel"><h2>${title}</h2><div class="big" id="figure">${money(current, currency)}</div>
+    <div class="when" id="figure-when">${last ? capital(when(last.at)) : ''}</div>${body}</section>`;
+}
+
+function changesHtml(changes, withName) {
+  const state = store.state;
+  return `<ul class="list">${changes.slice(0, 200).map((c) => {
+    const { name, currency } = M.findAccount(state, c.accountId);
+    const field = c.previous && c.previous.balance === c.balance ? 'available' : 'balance';
+    const delta = c.previous ? c[field] - c.previous[field] : 0;
+    const title = c.previous ? (settings().hideAmounts ? 'Changed' : `${delta > 0 ? '↑' : '↓'} ${formatDelta(delta, currency)}${field === 'available' ? ' available' : ''}`) : 'First value';
+    return `<li><div class="row"><span>${withName ? esc(name) : title}<small>${withName ? `${title} · ` : ''}${capital(when(c.at))}</small></span>
+      <span class="end strong">${money(c[field], currency)}</span></div></li>`;
+  }).join('')}</ul>${changes.length > 200 ? '<p class="note">The latest 200 changes. An export has them all.</p>' : ''}`;
+}
+
+function movesView() {
+  const { state } = store;
+  const changes = M.changeList(state);
+  if (!changes.length) return '<div class="panel empty"><b>Nothing to show yet</b>Each change to a balance appears here with its date. Bal only shows money moving; it can’t pay or transfer.</div>';
+  const sum = M.totals(state);
+  return `<p class="lead">What came into and went out of your accounts. Bal only shows it; it can’t pay or transfer.</p>
+    ${valuePanel('Total balance', M.totalSeries(state), sum.balance, sum.currency, 'It starts when a balance changes for the first time.')}
+    ${sum.left ? `<p class="note">${plural(sum.left, 'account')} in another currency ${sum.left === 1 ? 'isn’t' : 'aren’t'} in the total.</p>` : ''}
+    <h2 class="group">Changes</h2>${changesHtml(changes, true)}`;
+}
+
+function detailView(account) {
+  return `${valuePanel('Balance', M.accountSeries(store.state, account.id), account.balance, account.currency, 'There is only one value so far. It starts when this balance changes.')}
+    <ul class="list"><li><div class="row"><span>Available</span><span class="end strong">${money(account.available, account.currency)}</span></div></li>
+    <li><div class="row"><span>Updated</span><span class="end">${capital(when(account.updatedAt))}</span></div></li></ul>
+    <h2 class="group">Changes</h2>${changesHtml(M.changeList(store.state, account.id), false)}
+    ${link.secret ? '' : `<div class="group"></div><button class="main" data-do="edit" data-id="${esc(account.id)}">Change amounts</button>`}`;
+}
+
+function goalsView() {
+  const { state } = store;
+  if (!state.goals.length) {
+    return `<div class="panel empty"><b>No goals yet</b>Choose an account, an amount and a date. Bal shows how far along you are and how much a week is left to save.</div>
+      <button class="main" data-do="goal">Set a goal</button>`;
+  }
+  return state.goals.map((goal) => {
+    const p = M.goalProgress(state, goal);
+    const [y, m, d] = goal.date.split('-').map(Number);
+    const date = new Date(y, m - 1, d).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (!p) return `<button class="panel goal" data-do="goal" data-id="${esc(goal.id)}"><span class="top">${esc(goal.name)}</span><small>Its account was deleted. Tap to choose another.</small></button>`;
+    const { currency } = p.account;
+    const left = !p.left ? 'Reached' : `${money(p.left, currency)} to go`;
+    const pace = !p.left ? '' : p.days < 0 ? `The date has passed (${date}).` : p.days === 0 ? 'The date is today.' : `About ${money(p.perWeek, currency)} a week until ${date}.`;
+    return `<button class="panel goal" data-do="goal" data-id="${esc(goal.id)}">
+      <span class="top"><span>${esc(goal.name)}</span><span>${settings().hideAmounts ? '' : `${p.percent}%`}</span></span>
+      ${settings().hideAmounts ? '' : `<span class="track"><i data-width="${p.percent}"></i></span>`}
+      <small>${money(p.account.balance, currency)} of ${money(goal.target, currency)} in ${esc(p.account.name)}</small>
+      <small>${left}. ${pace}</small></button>`;
+  }).join('') + '<button class="quiet" data-do="goal">Add a goal</button>';
+}
+
+function moreView() {
+  const s = settings();
+  const hidden = store.state.accounts.filter((a) => a.hidden).length;
+  const row = (act, title, small, end = ICON.chevron) => `<li><button class="row" data-do="${act}"><span>${title}${small ? `<small>${small}</small>` : ''}</span><span class="end">${end}</span></button></li>`;
+  const goals = store.state.goals.length;
+  return `<ul class="list">${row('goals', 'Goals', goals ? plural(goals, 'goal') : 'Save an amount by a date')}</ul>
+    <h2 class="group">Display</h2><ul class="list">
+      <li><button class="row" data-do="hide-amounts" role="switch" aria-checked="${s.hideAmounts}"><span>Hide amounts</span><span class="switch"></span></button></li>
+      ${row('initials', 'Initials', '', esc(s.initials) || ICON.chevron)}
+      ${hidden ? row('hidden', 'Hidden accounts', '', hidden) : ''}</ul>
+    <h2 class="group">Your data</h2><ul class="list">
+      ${row('export', 'Export', 'Everything in one file, as a backup')}
+      ${row('import', 'Import', 'Replaces what is in Bal now')}
+      ${row('link', 'Data source', !link.secret ? 'By hand' : link.checkedAt ? `Your database, checked ${when(link.checkedAt)}` : 'Your database, not checked yet')}</ul>
+    <p class="note">${store.saved ? `Your data is kept only on this device. ${link.secret ? 'Amounts come from your own database; nothing you enter here goes to it.' : 'Nothing is sent anywhere.'}` : 'Storage is blocked here, so changes are lost when you close this page.'}</p>
+    <p class="note">Bal is not connected to a bank. Title font: Jost, SIL Open Font License.</p>`;
+}
+
+function render() {
+  const account = ui.account && M.findAccount(store.state, ui.account);
+  if (!account) ui.account = null;
+  const inside = account || ui.page;
+  const hide = settings().hideAmounts;
+  $('#header').innerHTML = `${inside ? `<button class="round back" data-do="back" aria-label="Back to ${esc(TABS[ui.tab])}">${ICON.back}</button>` : ''}
+    <div class="actions"><button class="round" data-do="hide-amounts" aria-label="Hide amounts" aria-pressed="${hide}">${hide ? ICON.eyeOff : ICON.eye}</button>
+    <button class="round" data-do="add" aria-label="Add an account">${ICON.add}</button>
+    <button class="round initials" data-do="initials" aria-label="Your initials">${esc(settings().initials) || ICON.person}</button></div>
+    <h1>${esc(account ? account.name : ui.page ? 'Goals' : TABS[ui.tab])}</h1>`;
+  $('#tabs').innerHTML = Object.entries(TABS).map(([key, name]) =>
+    `<button data-do="tab" data-id="${key}" ${key === ui.tab ? 'aria-current="page"' : ''}>${ICON[key]}<span>${esc(name)}</span></button>`).join('');
+  const views = { accounts: accountsView, moves: movesView, cards: cardsView, more: moreView };
+  $('#view').innerHTML = account ? detailView(account) : ui.page ? goalsView() : views[ui.tab]();
+  for (const bar of document.querySelectorAll('[data-width]')) bar.style.width = `${bar.dataset.width}%`;
+
+  const chart = $('[data-chart]');
+  if (chart) {
+    const points = account ? M.accountSeries(store.state, account.id) : M.totalSeries(store.state);
+    const currency = account ? account.currency : M.totals(store.state).currency;
+    bindChart(chart, points, (point) => {
+      const p = point ?? points[points.length - 1];
+      $('#figure').textContent = formatCents(p.value, currency);
+      $('#figure-when').textContent = capital(when(p.at));
+    });
+  }
+}
+
+function go(tab, account = null, page = null) {
+  Object.assign(ui, { tab, account, page });
+  render();
+  $('#main').scrollTop = 0;
+  $('#main').focus({ preventScroll: true });
+}
+
+// Saves and redraws after every change to the data.
+function commit(message) {
+  store.save();
+  render();
+  if (message) toast(store.saved ? message : `${message}. Not kept: storage is blocked here.`);
+}
+
+let toastTimer;
+function toast(text) {
+  const el = $('#toast');
+  // A modal sheet covers the page, so the message goes inside it while one is open.
+  (sheet.open ? sheet : document.body).append(el);
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+// ---- Sheets ----
+
+const sheet = $('#sheet');
+let onSubmit = null;
+
+function openSheet(title, body, submit = null) {
+  onSubmit = submit;
+  if (sheet.contains($('#toast'))) document.body.append($('#toast'));
+  sheet.innerHTML = `<form novalidate><div class="sheet-top"><h2 id="sheet-title" tabindex="-1">${esc(title)}</h2><button type="button" data-do="close">Close</button></div>${body}</form>`;
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+  $('#sheet-title').focus({ preventScroll: true });
+}
+function closeSheet() {
+  if (sheet.contains($('#toast'))) document.body.append($('#toast'));
+  if (sheet.open) sheet.close();
+}
+const fail = (text) => { const el = sheet.querySelector('.error'); el.textContent = text; el.scrollIntoView({ block: 'nearest' }); };
+const ERROR = '<p class="error" role="alert"></p>';
+
+const moneyField = (name, label, cents, signed = true) => {
+  const minus = cents < 0;
+  const value = cents === null ? '' : formatCents(Math.abs(cents)).replace(/[$,]/g, '');
+  return `<div class="field"><span id="l-${name}">${label}</span><div class="money">
+    ${signed ? `<button type="button" data-do="sign" aria-pressed="${minus}" aria-label="${label} is below zero">${minus ? '−' : '+'}</button>` : ''}
+    <input name="${name}" aria-labelledby="l-${name}" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${value}"></div></div>`;
+};
+function readMoney(name) {
+  const input = sheet.querySelector(`[name="${name}"]`);
+  const cents = parseCents(input.value);
+  if (cents === null) return null;
+  const minus = input.previousElementSibling?.getAttribute('aria-pressed') === 'true';
+  return minus && cents > 0 ? -cents : cents;
+}
+
+function accountSheet(id) {
+  const account = id && M.findAccount(store.state, id);
+  const locked = Boolean(link.secret);
+  if (locked && !account) return openSheet('Add an account', '<p>Your accounts come from your own database. A new one is added there and then appears here by itself.</p>');
+  const tile = account?.tile ?? M.TILES[store.state.accounts.length % M.TILES.length];
+  const pictures = M.TILES.map((key) => `<label><input type="radio" name="tile" value="${key}" ${key === tile ? 'checked' : ''} aria-label="${TILE_NAMES[key]}"><span class="tile">${tileSvg(key)}</span></label>`).join('');
+  openSheet(locked ? 'Change picture' : account ? 'Edit account' : 'Add an account', `
+    ${locked ? '' : `<label class="field"><span>Name</span><input name="name" maxlength="40" autocomplete="off" value="${esc(account?.name ?? '')}"></label>
+    <div class="pair">${moneyField('available', 'Available', account?.available ?? null)}${moneyField('balance', 'Balance', account?.balance ?? null)}</div>`}
+    <fieldset class="field"><legend>Picture</legend><div class="pictures">${pictures}</div></fieldset>
+    ${ERROR}<button class="main">Save</button>${account && !(locked && account.sourceId) ? `<button type="button" class="danger" data-do="delete" data-id="${esc(id)}">Delete account</button>` : ''}`, (form) => {
+    if (locked) {
+      account.tile = form.get('tile');
+      closeSheet();
+      return commit('Saved');
+    }
+    const name = form.get('name').trim();
+    const available = readMoney('available'), balance = readMoney('balance');
+    if (!name) return fail('Give the account a name.');
+    if (available === null || balance === null) return fail(`Enter ${available === null ? 'the available amount' : 'the balance'} as a number, such as 12.50.`);
+    if (account) {
+      Object.assign(account, { name, tile: form.get('tile') });
+      M.setAmounts(store.state, id, { available, balance }, now());
+    } else {
+      M.addAccount(store.state, { name, available, balance, tile: form.get('tile') }, now());
+      Object.assign(ui, { tab: 'accounts', account: null, page: null });
+    }
+    closeSheet();
+    commit(account ? 'Saved' : 'Account added');
+  });
+}
+
+function menuSheet(id) {
+  const account = M.findAccount(store.state, id);
+  const shown = M.visibleAccounts(store.state), at = shown.indexOf(account);
+  const item = (act, label, show = true) => (show ? `<li><button type="button" class="row" data-do="${act}" data-id="${esc(id)}">${label}</button></li>` : '');
+  openSheet(account.name, `<ul class="list">${item('edit', link.secret ? 'Change picture' : 'Edit')}${item('up', 'Move up', at > 0)}${item('down', 'Move down', at < shown.length - 1)}${item('hide', '<span>Hide<small>Leaves the list and the total; show it again under More</small></span>')}</ul>`);
+}
+
+function goalSheet(id) {
+  const { state } = store;
+  const goal = state.goals.find((g) => g.id === id);
+  if (!state.accounts.length) return toast('Add an account first');
+  const chosen = goal ? goal.accountId : null;
+  const options = state.accounts.map((a) => `<option value="${esc(a.id)}" ${a.id === chosen ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+  openSheet(goal ? 'Edit goal' : 'New goal', `
+    <label class="field"><span>Account</span><select name="account"><option value="">Choose an account</option>${options}</select></label>
+    <label class="field"><span>Goal name</span><input name="name" maxlength="40" autocomplete="off" placeholder="Same as the account" value="${esc(goal?.name ?? '')}"></label>
+    <div class="pair">${moneyField('target', 'Target', goal?.target ?? null, false)}<label class="field"><span>Date</span><input type="date" name="date" value="${goal?.date ?? ''}"></label></div>
+    ${ERROR}<button class="main">Save</button>${goal ? `<button type="button" class="danger" data-do="delete-goal" data-id="${esc(id)}">Delete goal</button>` : ''}`, (form) => {
+    const account = M.findAccount(state, form.get('account'));
+    const target = readMoney('target'), date = form.get('date');
+    if (!account) return fail('Choose an account.');
+    if (!(target > 0)) return fail('Enter a target above zero.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Choose a date.');
+    const next = { accountId: account.id, name: form.get('name').trim() || account.name, target, date };
+    if (goal) Object.assign(goal, next);
+    else state.goals.push({ id: M.newId(), ...next });
+    closeSheet();
+    commit('Goal saved');
+  });
+}
+
+function hiddenSheet() {
+  const rows = store.state.accounts.filter((a) => a.hidden).map((a) => `<li><button type="button" class="row" data-do="show" data-id="${esc(a.id)}"><span>${esc(a.name)}</span><span class="end strong">Show</span></button></li>`).join('');
+  openSheet('Hidden accounts', `<ul class="list">${rows}</ul>`);
+}
+
+function initialsSheet() {
+  openSheet('Your initials', `<label class="field"><span>Shown in the circle at the top</span><input name="initials" maxlength="2" autocomplete="off" autocapitalize="characters" value="${esc(settings().initials)}"></label><button class="main">Save</button>`, (form) => {
+    settings().initials = form.get('initials').trim().toUpperCase();
+    closeSheet();
+    commit();
+  });
+}
+
+function linkSheet() {
+  if (SINGLE) return openSheet('Data source', '<p>By hand: you enter the amounts yourself. This preview can’t use a database; the installed app can.</p>');
+  if (link.secret) {
+    return openSheet('Data source', `<p>Your amounts come from your own database, encrypted. Only your private link opens them. They are changed there, not on this phone.</p>
+      <p>${link.checkedAt ? `Last checked ${when(link.checkedAt)}.` : 'Not checked yet.'}</p>
+      <button type="button" class="main" data-do="refresh-now">Refresh now</button><button type="button" class="danger" data-do="disconnect">Disconnect</button>`);
+  }
+  openSheet('Private link', `<p>Paste the whole link once. Your amounts then come from your own database.</p>
+    <label class="field"><span>Link</span><input name="link" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…"></label>
+    ${ERROR}<button class="main">Connect</button>`, (form) => {
+    const secret = secretFrom(form.get('link'));
+    if (!secret) return fail('This isn’t a complete private link. It ends in #k= and a long key.');
+    closeSheet();
+    connect(secret);
+  });
+}
+
+function confirmSheet(title, text, label, act) {
+  openSheet(title, `<p>${esc(text)}</p><button class="main">${label}</button>`, () => { closeSheet(); act(); });
+}
+
+// ---- Export, import, refresh ----
+
+async function exportData() {
+  const name = `bal-${new Date().toLocaleDateString('en-CA')}.json`;
+  const text = M.exportJson(store.state);
+  const file = new File([text], name, { type: 'application/json' });
+  // An installed iPhone app saves files through the share sheet; a plain download isn't dependable there.
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (error) { if (error.name === 'AbortError') return; }
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  toast(`Exported as ${name}`);
+}
+
+function importData() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = async () => {
+    try {
+      const next = M.importJson(await input.files[0].text());
+      const replace = () => {
+        store.state = next;
+        ui.account = null;
+        commit('Imported');
+        link.n = 0; // the database's amounts go over the imported ones
+        refresh({ quiet: true });
+      };
+      if (!store.state.accounts.length) return replace();
+      confirmSheet('Replace everything?', `The file has ${plural(next.accounts.length, 'account')}, ${plural(next.changes.length, 'value')} and ${plural(next.goals.length, 'goal')}. They replace what is in Bal now.`, 'Replace', replace);
+    } catch (error) { toast(error.message); }
+  };
+  input.click();
+}
+
+let refreshing = false;
+// quiet: started by the app itself, so only a failure is worth a message.
+async function refresh({ quiet = false } = {}) {
+  if (!link.secret || SINGLE) {
+    setPull(0);
+    if (!quiet) toast('You enter these amounts yourself. Tap ••• on a card to change them.');
+    return;
+  }
+  if (refreshing) return;
+  refreshing = true;
+  $('#pull').classList.add('busy');
+  const { secret } = link;
+  try {
+    const { last, snapshots } = await fetchSnapshots(await openVault(secret), link.n);
+    if (secret !== link.secret) return; // another link was pasted meanwhile
+    const changed = M.applySnapshots(store.state, snapshots, now());
+    Object.assign(link, { n: last, checkedAt: now() });
+    // The amounts first: if the app stops in between, the same rows simply come again.
+    if (!quiet || snapshots.length) commit(quiet ? '' : changed ? `${plural(changed, 'account')} changed` : 'No changes');
+    link.save();
+  } catch (error) {
+    if (secret !== link.secret) return;
+    const since = link.checkedAt ? ` Amounts as of ${when(link.checkedAt)}.` : '';
+    toast(error instanceof Offline ? `${error.message}${since}` : error.message);
+  } finally {
+    refreshing = false;
+    $('#pull').classList.remove('busy');
+    setPull(0);
+    if (secret !== link.secret && link.secret) refresh({ quiet });
+  }
+}
+
+function connect(secret) {
+  if (!link.connect(secret)) return;
+  prepareIcon(link, STANDALONE);
+  render();
+  refresh();
+}
+
+// ---- Pull to refresh ----
+
+const PULL = 64;
+function setPull(height, turn = 0) {
+  const pull = $('#pull');
+  if (!pull.firstChild) pull.innerHTML = '<div class="spin"></div>';
+  pull.style.height = `${height}px`;
+  pull.firstChild.style.transform = `rotate(${turn}deg)`;
+}
+function bindPull() {
+  const main = $('#main');
+  let startY = null, startX = 0, height = 0;
+  main.addEventListener('touchstart', (e) => {
+    startY = e.touches.length === 1 && main.scrollTop <= 0 && ui.tab === 'accounts' && !ui.account && !refreshing ? e.touches[0].clientY : null;
+    startX = e.touches[0].clientX;
+    height = 0;
+  }, { passive: true });
+  main.addEventListener('touchmove', (e) => {
+    if (startY === null) return;
+    const dy = e.touches[0].clientY - startY;
+    if (!height && (dy <= 0 || Math.abs(e.touches[0].clientX - startX) > dy)) { if (dy < -4) startY = null; return; }
+    e.preventDefault();
+    height = Math.max(0.01, Math.min(96, dy * 0.45));
+    setPull(height, height * 4);
+  }, { passive: false });
+  const end = () => {
+    if (startY === null) return;
+    startY = null;
+    if (height >= PULL * 0.8) { setPull(PULL); refresh(); } else setPull(0);
+  };
+  main.addEventListener('touchend', end);
+  main.addEventListener('touchcancel', end);
+}
+
+// ---- Taps ----
+
+const ACTIONS = {
+  tab: (id) => go(id),
+  back: () => go(ui.tab),
+  detail: (id) => go(ui.tab, id),
+  goals: () => go('more', null, 'goals'),
+  menu: menuSheet,
+  add: () => accountSheet(null),
+  edit: accountSheet,
+  goal: goalSheet,
+  initials: initialsSheet,
+  hidden: hiddenSheet,
+  link: linkSheet,
+  'refresh-now': () => { closeSheet(); refresh(); },
+  disconnect: () => confirmSheet('Disconnect?', 'The amounts stay as they are now and you change them by hand. To connect again you need the private link.', 'Disconnect', () => {
+    link.disconnect();
+    history.replaceState(null, '', location.pathname + location.search);
+    prepareIcon(link, STANDALONE);
+    commit('Disconnected');
+  }),
+  export: exportData,
+  import: importData,
+  refresh: () => refresh(),
+  close: closeSheet,
+  'hide-amounts': () => { settings().hideAmounts = !settings().hideAmounts; commit(); },
+  up: (id) => { M.moveAccount(store.state, id, -1); closeSheet(); commit(); },
+  down: (id) => { M.moveAccount(store.state, id, 1); closeSheet(); commit(); },
+  hide: (id) => { M.findAccount(store.state, id).hidden = true; closeSheet(); commit('Hidden. Show it again under More'); },
+  show: (id) => { M.findAccount(store.state, id).hidden = false; closeSheet(); commit('Shown again'); },
+  delete: (id) => confirmSheet('Delete account?', `${M.findAccount(store.state, id).name} and its history go from this device for good.`, 'Delete', () => { M.removeAccount(store.state, id); commit('Account deleted'); }),
+  'delete-goal': (id) => confirmSheet('Delete goal?', 'The account and its amounts stay.', 'Delete', () => { store.state.goals = store.state.goals.filter((g) => g.id !== id); commit('Goal deleted'); }),
+  sign: (_, button) => {
+    const minus = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', minus);
+    button.textContent = minus ? '−' : '+';
+  },
+};
+
+document.addEventListener('click', (event) => {
+  if (event.target === sheet) return closeSheet();
+  const button = event.target.closest('[data-do]');
+  if (!button) return;
+  const act = button.dataset.do;
+  ACTIONS[act](button.dataset.id, button);
+  // Redrawing replaced the switch that was tapped; give the focus back to its successor.
+  if (act === 'hide-amounts' && !document.contains(button)) document.querySelector('[role=switch], [data-do="hide-amounts"]')?.focus({ preventScroll: true });
+});
+sheet.addEventListener('submit', (event) => {
+  event.preventDefault();
+  onSubmit?.(new FormData(event.target));
+});
+addEventListener('storage', () => { try { store.reload(); render(); } catch { /* another tab wrote something unreadable: keep what we have */ } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!sheet.open) render(); refresh({ quiet: true }); } }); // "today" may have become "yesterday"
+visualViewport?.addEventListener('resize', () => {
+  const covered = innerHeight - visualViewport.height;
+  document.documentElement.style.setProperty('--keyboard', `${covered > 80 ? covered : 0}px`);
+});
+
+render();
+bindPull();
+if (!SINGLE) {
+  prepareIcon(link, STANDALONE);
+  addEventListener('hashchange', () => connect(secretFrom(location.hash)));
+  refresh({ quiet: true });
+}
+if (store.notice) toast(store.notice);
+if (!SINGLE) {
+  navigator.serviceWorker?.register('sw.js').catch((error) => console.warn('Offline use is not available:', error.message));
+  navigator.storage?.persist?.().catch(() => {});
+}

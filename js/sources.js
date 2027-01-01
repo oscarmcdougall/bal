@@ -1,5 +1,5 @@
 // Where amounts come from once the app has its private link: sealed snapshots from the database, opened here.
-// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt }], icon?, moves? }, amounts in whole
+// A snapshot is { accounts: [{ id, name, available, balance, currency, tile, hidden, updatedAt }], icon?, initials?, moves? }, amounts in whole
 // cents. moves counts the rows of each book with movements (js/moves.js), which are rows of their own in the same table. icon is there only when it changed (and once in a while again): a data: address, or null for none.
 import { DATABASE } from './config.js';
 import { TILES } from './model.js';
@@ -60,11 +60,17 @@ export async function fetchMoves(vault, counts, taken, fetcher = (...args) => fe
   return { taken: books.map((b) => b.last), moves: checkMoves(books.flatMap((b) => b.rows.flatMap((r) => r.value.moves))) };
 }
 
+export const isInitials = (text) => typeof text === 'string' && /^\p{L}{1,3}$/u.test(text);
+
 export function checkSnapshot(value) {
   const out = { accounts: checkAccounts(value) };
   if (value.icon !== undefined) {
     if (value.icon !== null && !isIcon(value.icon)) throw new Error('The icon is wrong.');
     out.icon = value.icon;
+  }
+  if (value.initials !== undefined) {
+    if (value.initials !== null && !isInitials(value.initials)) throw new Error('The initials are wrong.');
+    out.initials = value.initials;
   }
   if (value.moves !== undefined) {
     if (!Array.isArray(value.moves) || !value.moves.every((n) => Number.isSafeInteger(n) && n > 0)) throw new Error('The count of movements is wrong.');

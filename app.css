@@ -37,8 +37,8 @@ h1, h2, h3 { font-weight: 600; }
 .bar h1:focus { outline: 0; }
 .bar.big { height: calc(var(--top) + 39px); border-bottom: var(--px) solid transparent; transition: border-color .2s; }
 .bar.big h1 { opacity: 0; transition: opacity .2s; }
-/* On the left, because up to four buttons stand on the right. */
-.bar.big h1 { left: 16px; right: 204px; text-align: left; }
+/* On the left, because three buttons stand on the right. */
+.bar.big h1 { left: 16px; right: 160px; text-align: left; }
 .folded .bar.big { border-color: var(--hair); } .folded .bar.big h1 { opacity: 1; }
 /* The large title scrolls away under the bar by itself. What is pulled down shows the bar's colour above it. */
 .large-title { position: relative; height: 52px; background: var(--surface); }
@@ -151,8 +151,6 @@ nav button:active, .seg button:active, .mv:active, .row:active, .card .open:acti
 
 .note { margin: 8px 16px 0; font-size: 13px; color: var(--quiet); }
 
-.lead { margin: 0 16px 14px; font-size: 14px; color: var(--soft); }
-
 /* Large cards */
 .large { display: block; width: 100%; box-shadow: 0 0 0 1px var(--line); background: var(--surface); border-radius: 17px; overflow: hidden; text-align: left; }
 .large .tile { width: 100%; height: auto; aspect-ratio: 99.4 / 62.5; margin: 0; border-radius: 0; box-shadow: none; }
@@ -173,15 +171,6 @@ nav .i { overflow: visible; }
 .view > .group:first-child { margin-top: 4px; }
 .big { font-size: 32px; line-height: 40px; letter-spacing: -.2px; font-variant-numeric: proportional-nums; }
 .when { font-size: 13px; color: var(--quiet); min-height: 18px; }
-.panel .seg { margin: 10px 0 0; } .panel .seg button { font-size: 12px; font-weight: 500; }
-.chart { margin-top: 12px; touch-action: pan-y; cursor: crosshair; }
-.chart svg { display: block; width: 100%; overflow: visible; }
-.chart text { font-size: 11px; fill: var(--quiet); }
-.axis { stroke: var(--line); stroke-width: 1; } .zero { stroke-dasharray: 3 4; }
-.line { fill: none; stroke: var(--mint); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.cross[hidden] { display: none; }
-.cross { stroke: var(--soft); stroke-width: 1; }
-.dot { fill: var(--mint); stroke: var(--surface); stroke-width: 2; }
 .empty { padding-top: 18px; color: var(--soft); font-size: 15px; }
 .panel.empty { padding: 18px 16px; }
 .empty b { display: block; color: var(--white); font-weight: 600; margin-bottom: 4px; }
@@ -196,7 +185,11 @@ nav .i { overflow: visible; }
 .row .end .i { display: block; }
 .row .strong { color: var(--white); }
 .row .wrap { flex: 0 1 auto; overflow-wrap: anywhere; }
-.switch { flex: none; width: 51px; height: 31px; border-radius: 16px; background: #4a5250; position: relative; transition: background .2s; }
+.row .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step { flex: none; width: 44px; height: 44px; margin: -3px -7px; display: grid; place-items: center; color: var(--mint); }
+.step:disabled { color: #59615f; cursor: default; }
+.tap { flex: none; padding: 7px 0; }
+.switch { display: block; flex: none; width: 51px; height: 31px; border-radius: 16px; background: #4a5250; position: relative; transition: background .2s; }
 .switch::before { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; transition: translate .2s; }
 .switch::after { content: ""; position: absolute; right: 9px; top: 10px; width: 9px; height: 9px; border: 1.5px solid #fff; border-radius: 50%; }
 [aria-checked=true] .switch { background: #178a50; }

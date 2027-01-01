@@ -179,6 +179,6 @@ export function importJson(text) {
   }));
   const s = raw.settings ?? {};
   state.settings.hideAmounts = s.hideAmounts === true;
-  if (typeof s.initials === 'string') state.settings.initials = s.initials.slice(0, 2);
+  if (typeof s.initials === 'string') state.settings.initials = s.initials.slice(0, 3);
   return state;
 }

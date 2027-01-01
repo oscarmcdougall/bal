@@ -27,9 +27,11 @@ const icon = (body, size = 24) => `<svg class="i" width="${size}" height="${size
 export const SPINNER = `<svg class="spinner" viewBox="0 0 35 35" aria-hidden="true">${[1, .72, .55, .4, .27, .27, .27, .27].map((o, i) => `<rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="${o}" transform="rotate(${45 - i * 45} 17.5 17.5)"/>`).join('')}</svg>`;
 
 export const ICON = {
-  eye: icon('<path d="M1.5 12C4.5 6.8 8 4.5 12 4.5S19.5 6.8 22.5 12C19.5 17.2 16 19.5 12 19.5S4.5 17.2 1.5 12z"/><circle cx="12" cy="12" r="3.2"/>'),
-  eyeOff: icon('<path d="M1.5 12C4.5 6.8 8 4.5 12 4.5S19.5 6.8 22.5 12C19.5 17.2 16 19.5 12 19.5S4.5 17.2 1.5 12z"/><path d="M4 21 20 3"/>'),
-  add: icon('<path d="M2.5 2.5h19v19h-19zM12 7.5v9M7.5 12h9"/>'),
+  // Four squares, the first with a round corner and the last with its corner taken out; and a bell.
+  squares: icon('<path d="M2.85 10H10V2.85H4.9Q2.85 2.85 2.85 4.9zM14 2.85H21.15V10H14zM2.85 14H10V21.15H2.85zM21.15 20.1V14H14V21.15H20.1"/>'),
+  bell: icon('<path stroke-linejoin="round" d="M2.95 16.95H21.05C19.3 15.3 18.1 12.6 18.1 9V7.95A6.1 6.1 0 0 0 5.9 7.95V9C5.9 12.6 4.7 15.3 2.95 16.95z"/><path d="M9.7 20.2C10.2 21.5 11 22.1 12 22.1S13.8 21.5 14.3 20.2"/>'),
+  up: icon('<path d="M12 21V4M5 11l7-7 7 7"/>', 20),
+  down: icon('<path d="M12 3v17M5 13l7 7 7-7"/>', 20),
   // Tab icons, in points from the top left of their 24 pt box.
   accounts: icon('<path d="M20.6 21V8.9L11.6 1.85 3.4 8.3Q2.65 8.9 2.65 9.9V21.9H19.6M8.53 21.9v-10h6.07v10"/>'),
   moves: icon('<path d="M.4 5.9H21.7M16.96 1.16 21.7 5.9l-4.74 4.74M22.8 17.95H1.6M6.3 13.25 1.6 17.95l4.7 4.7"/>'),

@@ -26,7 +26,7 @@ export function checkMoves(list) {
   });
 }
 
-// Everything of one account, oldest first, each with `time` (for the chart) and `after`, the balance after it. Amounts that
+// Everything of one account, oldest first, each with `time` and `after`, the balance after it. Amounts that
 // were entered on this phone, or came before the database knew movements, follow from the kept balances.
 export function accountEntries(state, account) {
   const own = state.moves.filter((m) => m.account === account.sourceId);
@@ -86,17 +86,6 @@ export function inAndOut(entries) {
   return sum;
 }
 
-// Newest month first: [{ month: 'YYYY-MM', in, out, count, set }], set being what was changed by hand.
-export function monthTotals(entries) {
-  const months = new Map();
-  for (const e of entries) {
-    const key = e.date.slice(0, 7);
-    if (!months.has(key)) months.set(key, []);
-    months.get(key).push(e);
-  }
-  return [...months].sort(([a], [b]) => (a < b ? 1 : -1)).map(([month, list]) => ({ month, ...inAndOut(list), set: list.reduce((s, e) => s + (e.kind === 'set' ? e.amount : 0), 0) }));
-}
-
 // "September"; with the year once the same month could be meant twice.
 export function monthName(month, now = new Date()) {
   const [y, m] = month.split('-').map(Number);
@@ -114,23 +103,4 @@ export function rangeStart(range, now = new Date()) {
   const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
   const back = (months) => { const last = new Date(y, m - months + 1, 0).getDate(); return new Date(y, m - months, Math.min(d, last)); };
   return { week: () => new Date(y, m, d - 7), month: () => back(1), quarter: () => back(3), year: () => back(12), all: () => null }[range]();
-}
-
-// The line of a balance, or of several together, within a range: [{ time, value }]. It starts with the balance at the
-// start of the range and ends now. One value a day is enough beyond a week.
-export function balanceLine(entries, range, now = new Date()) {
-  const start = rangeStart(range, now)?.getTime() ?? -Infinity;
-  const points = [];
-  let value = 0, known = false;
-  for (const e of entries) {
-    value += e.amount;
-    if (e.time <= start) { known = true; continue; }
-    if (known && !points.length) points.push({ time: start, value: value - e.amount });
-    const last = points[points.length - 1];
-    if (last && (last.time === e.time || (range !== 'week' && entries.length > 300 && localDay(new Date(last.time)) === localDay(new Date(e.time))))) Object.assign(last, { time: e.time, value });
-    else points.push({ time: e.time, value });
-  }
-  if (!points.length && known) points.push({ time: start, value });
-  if (points.length && points[points.length - 1].time < now.getTime()) points.push({ time: now.getTime(), value });
-  return points;
 }

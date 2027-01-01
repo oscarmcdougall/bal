@@ -221,6 +221,101 @@ nav .i { overflow: visible; }
 .grid small { display: block; margin-top: 1.3px; font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: .04px; color: var(--grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grid .i { position: absolute; left: 18.2px; top: 24.8px; color: var(--mint); }
 
+/* Transfer, Pay and Pay Tax: over the tab bar. The first two have a green of their own. */
+.app:has(.tab:not(.away) > .full) { overflow: clip; }
+.app:has(.tab:not(.away) > .full) :is(#screens, .tab:not(.away)) { overflow: visible; z-index: 2; }
+.screen.full { bottom: calc(-1 * (var(--bottom) + 49.5px)); }
+.full .bar.small, .v-debits .bar.small { border-color: var(--bar); }
+.v-transfer, .v-pay { --mint: #69e188; --box: #181c1b; --band: #303936; }
+.v-tax { --box: var(--bar); --band: #393939; }
+.form { padding: 17px 16px 90px; letter-spacing: .07px; }
+.sides { display: flex; gap: 12.3px; }
+.side { flex: 1 1 0; min-width: 0; }
+.side > p { font-size: 17px; line-height: 21px; }
+.side.off { opacity: .4; }
+.box { display: flex; flex-direction: column; align-items: center; width: 100%; height: 134.3px; margin-top: 7.8px; padding-top: 20.6px; border-radius: 16px; background: var(--box); }
+.chosen .box { height: 154px; }
+.box:disabled { cursor: default; }
+.draw { flex: none; display: block; }
+.draw[height="60.1"] { margin: -1.4px 0 -.3px; }
+.ask { margin-top: 20px; font-size: 13px; line-height: 18px; white-space: nowrap; }
+.box:has(.tile) { align-items: flex-start; padding: 15.6px 12px 0 15.7px; text-align: left; }
+.box .tile { width: 70.3px; height: 44.3px; margin: 0; border-radius: 3.5px; }
+.box .tile [fill="#1AE480"] { fill: #69e188; }
+.box .tile [stroke="#1AE480"] { stroke: #69e188; }
+.box .tile [fill="#268752"] { fill: #498458; }
+.box .tile [fill="#FFB3AC"] { fill: #f3b5ab; }
+.box .text { display: block; max-width: 100%; margin-top: 15px; }
+.box .text > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel { margin-top: 11.9px; border-radius: 10px; background: var(--box); overflow: hidden; }
+.amount { padding: 13px 16px 0; height: 96.2px; font-size: 17px; line-height: 21px; }
+.v-pay .amount { height: 104.2px; }
+.zero { margin-top: 6.5px; font: 550 33.6px/40px Title, Futura, sans-serif; letter-spacing: -.5px; color: #9ba5a3; }
+.v-pay .zero { margin-top: 14.5px; }
+.more { position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; height: 68.4px; padding: 0 16px; text-align: left; font-size: 17px; line-height: 21px; }
+.more + .more { height: 70px; }
+.more::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: var(--px1); background: #303534; }
+.more small { display: block; margin-top: .8px; font-size: 17px; line-height: 21px; color: #cdd1d0; }
+.more + .more small { margin-top: 3px; }
+.more .i { width: 23px; height: 23px; margin-right: -7px; color: #353b3b; stroke-width: 2; }
+.make { position: absolute; left: 16px; right: 16px; bottom: calc(var(--bottom) + 12px); height: 48px; border-radius: 12px; background: #2f3835; color: #070a09; font-size: 17px; font-weight: 600; cursor: default; }
+.make:active { opacity: 1; }
+.v-tax .make { bottom: calc(var(--bottom) + 16px); height: 43.3px; border-radius: 8px; background: #202020; color: #000; }
+.tax { padding: 13px 0 90px; }
+.tax .side { width: 196.5px; margin: 0 auto; }
+.tax .side > p { padding-left: 0; font-size: 15px; line-height: 20px; }
+.tax .ask { margin-top: 9px; }
+.tax .facts .end + .i { margin-left: .9px; }
+.tax .box { height: 128.6px; margin-top: 8.5px; padding-top: 18.6px; border-radius: 4px; box-shadow: inset 0 0 0 .5px #353535; }
+.tax .facts { margin-top: 16.3px; }
+.tax .facts + .facts { margin-top: 36.3px; }
+.tax .facts .row { height: 52.2px; }
+.tax .facts .row:disabled { color: #4d4d4d; cursor: default; }
+.tax .facts .row:disabled .end { color: #3f3f3f; }
+.tax .amount { height: 90px; padding-top: 8.1px; }
+.tax .zero { margin-top: 9.9px; color: #929292; }
+
+/* Future Payments */
+.ahead { position: relative; display: flex; align-items: center; width: 100%; height: 59.7px; padding: 0 16px 0 54px; text-align: left; background: var(--bar); border-bottom: var(--px) solid var(--hair2); font-size: 15px; line-height: 23px; letter-spacing: .05px; }
+.ahead span { flex: 1; }
+.ahead b { font-weight: 600; }
+.ahead .i { color: var(--mint); width: 24px; height: 24px; margin-right: -6px; }
+.v-debits .empty { padding-top: 250px; }
+.v-future .empty { padding-top: 220px; }
+
+/* Payees */
+.word { min-width: 44px; min-height: 44px; margin-right: 6px; color: var(--mint); font-size: 17px; text-align: right; }
+.payee-top { position: relative; height: 95.7px; background: var(--bar); }
+.payee-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--px); background: var(--hair3); }
+.payee-top label { position: absolute; left: 8px; right: 8px; top: 9.3px; height: 36.3px; color: #4d4d4d; }
+.payee-top label .i { position: absolute; left: 6.5px; top: 8.6px; width: 18px; height: 18px; pointer-events: none; }
+.payee-top input { width: 100%; height: 100%; padding: 0 8px 0 32px; border: 0; border-radius: 10px; background: #000; color: var(--white); font-size: 17px; appearance: none; -webkit-appearance: none; }
+.payee-top input::placeholder { color: #969696; opacity: 1; }
+.payee-top input:focus-visible { outline: 0; }
+.payee-top > button { position: absolute; left: 16px; top: 53px; height: 44px; display: flex; align-items: center; gap: 7.1px; color: var(--mint); font-size: 13px; }
+.payee-top > button .i { width: 22px; height: 22px; }
+.letter { position: relative; height: 40px; padding: 11.5px 16px 0; font-size: 13px; line-height: 16px; font-weight: 400; }
+.payees { list-style: none; padding: 0; background: var(--bar); }
+.payees > li { position: relative; }
+.payees > li::before, .payees > li:last-child::after { content: ""; position: absolute; z-index: 1; left: 0; right: 15.3px; top: 0; height: var(--px); background: var(--hair3); }
+.payees > li:last-child::after { top: auto; bottom: 0; }
+.payee { display: flex; align-items: center; width: 100%; height: 52.2px; padding: 0 30px 0 18.4px; text-align: left; }
+.payee.two { height: 62.2px; }
+.payee .i { flex: none; color: var(--mint); }
+.payee > span { align-self: flex-start; min-width: 0; padding-top: 12px; margin-left: 9.7px; font-size: 17px; line-height: 21px; }
+.payee small { display: block; margin-top: -.9px; font-size: 15px; line-height: 18px; letter-spacing: .09px; color: #b8b8b8; }
+.index { position: absolute; z-index: 1; right: 0; top: calc(var(--top) + 134.7px); bottom: 0; width: 16px; display: flex; flex-direction: column; justify-content: center; pointer-events: none; }
+.index button { pointer-events: auto; height: 13.77px; font-size: 11px; line-height: 13.77px; font-weight: 600; color: var(--mint); text-align: center; }
+
+/* The accounts to choose from */
+dialog.pick { top: calc(var(--top) + 10px); height: auto; max-height: none; padding: 0; border-radius: 10px 10px 0 0; background: var(--ground); }
+dialog.pick form::before { display: none; }
+.pick .sheet-top { position: sticky; top: 0; z-index: 1; justify-content: center; min-height: 0; height: 56.5px; background: #121212; }
+.pick .sheet-top h2 { font: 550 18px/25px Title, Futura, sans-serif; letter-spacing: -.5px; }
+.pick .sheet-top button { position: absolute; left: 14px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; }
+.pick .cards { padding: 15.4px 16px 28px; }
+.pick .card .open { padding-right: 16px; }
+
 /* Cards */
 .bank-cards { list-style: none; padding: 0; background: var(--bar); }
 .bank-cards > li { position: relative; }

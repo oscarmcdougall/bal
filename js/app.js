@@ -13,6 +13,7 @@ import { fitScreen } from './viewport.js';
 import { showRows, snap } from './rows.js';
 import { cardsHtml, cardHtml } from './cards.js';
 import { emptyHtml, openedHtml, detailHtml, goalHtml } from './account.js';
+import { transferHtml, payHtml, taxHtml, pickerHtml, monthHtml, futureHtml, debitsHtml, payeeGroups, payeeTop, payeesHtml, indexHtml } from './pay.js';
 import { createSheet } from './sheet.js';
 import { startCover } from './cover.js';
 import { createStack } from './stack.js';
@@ -92,7 +93,7 @@ function chooseSeg(button) {
 // What the accounts' entries are is worked out once per redraw.
 let known = new Map();
 function entriesOf(account) {
-  if (!known.has(account.id)) known.set(account.id, V.accountEntries(store.state, account));
+  if (!known.has(account.id)) known.set(account.id, V.accountEntries(store.state, account).filter((e) => !e.unseen));
   return known.get(account.id);
 }
 const allEntries = () => V.merge(M.visibleAccounts(store.state).map(entriesOf));
@@ -197,22 +198,28 @@ const personalView = () => `<ul class="lines">${link.secret ? factHtml('Initials
 
 const PAY = [['transfer', 'moves', 'Transfer money', 'between your accounts'], ['pay', 'payment', 'Make a payment', 'to a person or business'], ['future', 'future', 'Future payments', 'None in the next 7 days'],
   ['tax', 'tax', 'Pay tax', 'to Inland Revenue'], ['payees', 'payees', 'Manage payees', 'People you pay often'], ['debits', 'debits', 'Direct debits', 'Payments to businesses']];
-const payView = () => `<ul class="grid">${PAY.map(([, icon, title, small]) => `<li><button data-do="cannot">${ICON[icon]}${title}<small>${small}</small></button></li>`).join('')}</ul>`;
+const payView = () => `<ul class="grid">${PAY.map(([name, icon, title, small]) => `<li><button data-do="go" data-id="${name}">${ICON[icon]}${title}<small>${small}</small></button></li>`).join('')}</ul>`;
+
+const tools = { esc, money, avail };
+const payees = (view) => payeeGroups(store.state.payees, view.find);
+const seen = (id) => M.visibleAccounts(store.state).find((a) => a.id === id);
+const FULL = ['transfer', 'pay', 'tax']; // these lie over the tab bar too
 
 const nameOfLinked = (id) => store.state.accounts.find((a) => a.sourceId === id)?.name ?? null;
 
 // ---- Drawing a screen ----
 
 const CHANGES = 50;
-const TITLES = { ...TABS, changes: 'Latest changes', settings: 'Settings', personal: 'Personal Details' };
-const SCREENS = { accounts: accountsView, changes: () => '<div class="rows" role="list"></div>', moves: payView, cards: () => cardsHtml(store.state.cards, esc), more: moreView, settings: settingsView, personal: personalView };
+const TITLES = { ...TABS, changes: 'Latest changes', settings: 'Settings', personal: 'Personal Details', transfer: 'Transfer', pay: 'Pay', tax: 'Pay Tax', future: 'Future Payments', debits: 'Direct Debits', payees: 'Payees' };
+const SCREENS = { accounts: accountsView, changes: () => '<div class="rows" role="list"></div>', moves: payView, cards: () => cardsHtml(store.state.cards, esc), more: moreView, settings: settingsView, personal: personalView,
+  transfer: (view) => transferHtml(seen(view.from), seen(view.to), tools), pay: (view) => payHtml(seen(view.from), tools), tax: taxHtml, future: futureHtml, debits: debitsHtml, payees: (view) => payeesHtml(payees(view), esc) };
 const big = (view) => Object.hasOwn(TABS, view.name);
 
 function barHtml(view, title) {
   const button = (act, name, icon, more = '') => `<button class="round${more}" data-do="${act}" aria-label="${name}">${icon}</button>`;
   if (!big(view)) {
     return `<header class="bar small">${button('back', 'Back', ICON.back, ' back')}<h1 tabindex="-1">${esc(title)}</h1><div class="actions">
-      ${view.name === 'account' ? `${view.part === 'past' ? button('search', 'Search', ICON.search) : view.part === 'detail' ? button('cannot', 'Share', ICON.share) : ''}<button class="round" data-do="menu" data-id="${esc(view.id)}" aria-label="Options">${ICON.more}</button>` : ''}</div></header>`;
+      ${view.name === 'account' ? `${view.part === 'past' ? button('search', 'Search', ICON.search) : view.part === 'detail' ? button('cannot', 'Share', ICON.share) : ''}<button class="round" data-do="menu" data-id="${esc(view.id)}" aria-label="Options">${ICON.more}</button>` : view.name === 'payees' ? '<button class="word" data-do="cannot">Add</button>' : ''}</div></header>`;
   }
   const actions = `${view.name === 'accounts' ? button('arrange', 'Arrange accounts', ICON.squares) + button('changes', 'Latest changes', ICON.bell) : ''}<button class="round initials" data-do="tab" data-id="more" aria-label="More">${esc(settings().initials) || ICON.person}</button>`;
   return `<header class="bar big"><div class="actions">${actions}</div><h1 tabindex="-1">${esc(title)}</h1></header>`;
@@ -227,26 +234,29 @@ function draw(view) {
   const scroller = view.el.querySelector('.scroll');
   const kept = scroller?.scrollTop ?? view.scroll ?? 0;
   const title = (account || card)?.name ?? TITLES[view.name];
-  const under = view.name === 'account' ? `<div class="under"><p class="sum"><small>AVAIL:</small> <b>${money(account.available, account.currency)}</b></p><p class="sum2">BAL: ${money(account.balance, account.currency)}</p>${segHtml('part', PARTS, view.part, 'What to show')}</div>` : '';
+  const under = view.name === 'future' ? monthHtml(new Date()) : view.name === 'payees' ? payeeTop(view.find ?? '', esc) : view.name === 'account' ? `<div class="under"><p class="sum"><small>AVAIL:</small> <b>${money(account.available, account.currency)}</b></p><p class="sum2">BAL: ${money(account.balance, account.currency)}</p>${segHtml('part', PARTS, view.part, 'What to show')}</div>` : '';
   const body = account ? accountBody(view, account) : card ? cardHtml(card, esc, nameOfLinked) : SCREENS[view.name](view);
   const padded = view.name === 'accounts' ? ' pad' : '';
   const html = `${barHtml(view, title)}${under}${view.query === null || view.query === undefined ? '' : searchHtml(view)}`;
   if (!scroller) {
     view.el.innerHTML = `<div class="head"></div><div class="scroll"><div class="pull" aria-hidden="true">${SPINNER}</div>${big(view) ? `<div class="large-title" aria-hidden="true"><p>${esc(title)}</p></div>` : ''}<div class="view"></div></div>`;
     view.el.classList.add(`v-${view.name}`);
+    if (FULL.includes(view.name)) view.el.classList.add('full');
+    if (view.name === 'payees') bindIndex(view);
     bindPull(view);
   }
   view.el.querySelector('.head').innerHTML = html;
   const inside = view.el.querySelector('.view');
   inside.className = `view${padded}`;
   inside.innerHTML = body;
+  if (view.name === 'payees') view.el.querySelector('.index').innerHTML = indexHtml(payees(view), esc);
   if (inside.querySelector('.rows')) drawRows(view);
   view.el.querySelector('.scroll').scrollTop = kept;
   view.scroll = null;
 }
 
 const stack = createStack($('#screens'), {
-  tabs: Object.keys(TABS), draw, leave: (view) => view.clear?.(), blocked: () => sheet.open,
+  tabs: Object.keys(TABS), draw, leave: (view) => view.clear?.(), blocked: () => sheet.open, settled: (view) => { $('#tabs').inert = FULL.includes(view.name); },
 });
 for (const name of Object.keys(TABS)) stack.add({ name }, name);
 
@@ -301,6 +311,7 @@ let onSubmit = null;
 function openSheet(title, body, submit = null) {
   onSubmit = submit;
   if (sheet.contains($('#toast'))) document.body.append($('#toast'));
+  sheet.className = '';
   sheet.innerHTML = `<form novalidate><div class="sheet-top"><h2 id="sheet-title" tabindex="-1">${esc(title)}</h2><button type="button" data-do="close">Close</button></div>${body}</form>`;
   slider.open();
   sheet.scrollTop = 0;
@@ -310,6 +321,15 @@ function closeSheet() {
   if (sheet.contains($('#toast'))) document.body.append($('#toast'));
   slider.close();
 }
+// The accounts to choose from, on a sheet of its own look.
+function pick(side) {
+  const view = stack.top();
+  openSheet(side === 'from' ? 'From' : 'To', pickerHtml(M.visibleAccounts(store.state).filter((a) => side === 'from' || a.id !== view.from), tools));
+  sheet.className = 'pick';
+  Object.assign(sheet.querySelector('[data-do=close]'), { innerHTML: ICON.cross, ariaLabel: 'Close' });
+  picking = side;
+}
+let picking = null;
 // Escape, or a screen reader's way out.
 sheet.addEventListener('cancel', (event) => { event.preventDefault(); closeSheet(); });
 const fail = (text) => { const el = sheet.querySelector('.error'); el.textContent = text; el.scrollIntoView({ block: 'nearest' }); };
@@ -534,7 +554,7 @@ const updates = SINGLE ? null : startUpdates({
     || [...document.querySelectorAll('input:not([type=radio])')].some((input) => input.value || input === document.activeElement),
   getPlace: () => ({
     tab: stack.tab,
-    stacks: Object.fromEntries(Object.entries(stack.all()).map(([name, views]) => [name, views.map(({ name: screen, id, part, el }) => ({ name: screen, id, part, scroll: el.querySelector('.scroll')?.scrollTop ?? 0 }))])),
+    stacks: Object.fromEntries(Object.entries(stack.all()).map(([name, views]) => [name, views.map(({ name: screen, id, part, from, to, el }) => ({ name: screen, id, part, from, to, scroll: el.querySelector('.scroll')?.scrollTop ?? 0 }))])),
   }),
 });
 
@@ -584,6 +604,23 @@ function bindPull(view) {
   scroller.addEventListener('touchcancel', end);
 }
 
+// ---- The letters beside the payees: a tap or a finger going along them ----
+
+const toLetter = (view, letter) => {
+  const scroller = view.el.querySelector('.scroll'), head = [...scroller.querySelectorAll('.letter')].find((h) => h.dataset.letter === letter);
+  if (head) scroller.scrollTop += head.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+};
+function bindIndex(view) {
+  const index = Object.assign(document.createElement('div'), { className: 'index' });
+  index.addEventListener('touchmove', (event) => {
+    event.preventDefault();
+    const { clientY } = event.touches[0];
+    const letter = [...index.children].find((b) => clientY < b.getBoundingClientRect().bottom) ?? index.lastElementChild;
+    if (letter) toLetter(view, letter.dataset.id);
+  }, { passive: false });
+  view.el.append(index);
+}
+
 // ---- Taps ----
 
 const ACTIONS = {
@@ -595,6 +632,17 @@ const ACTIONS = {
   personal: () => open({ name: 'personal' }),
   card: (id) => open({ name: 'card', id }),
   cannot: () => toast(CANNOT),
+  go: (name) => open({ name }),
+  from: () => pick('from'),
+  to: () => pick('to'),
+  picked: (id) => {
+    const view = stack.top();
+    view[picking] = id;
+    if (view.to === view.from) view.to = null;
+    closeSheet();
+    draw(view);
+  },
+  letter: (letter) => toLetter(stack.top(), letter),
   part: (id, button) => {
     const view = stack.top();
     if (view.part === id) return;
@@ -670,12 +718,19 @@ document.addEventListener('click', (event) => {
 });
 $('#screens').addEventListener('input', ({ target }) => {
   const view = stack.top();
+  if (target.name === 'payee') {
+    view.find = target.value;
+    view.el.querySelector('.view').innerHTML = SCREENS.payees(view);
+    view.el.querySelector('.index').innerHTML = indexHtml(payees(view), esc);
+    view.el.querySelector('.scroll').scrollTop = 0;
+    return;
+  }
   if (target.name !== 'search' || typeof view.query !== 'string') return;
   view.query = target.value;
   view.el.querySelector('.scroll').scrollTop = 0;
   drawRows(view);
 });
-$('#screens').addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.target.name === 'search') event.target.blur(); });
+$('#screens').addEventListener('keydown', (event) => { if (event.key === 'Enter' && ['search', 'payee'].includes(event.target.name)) event.target.blur(); });
 sheet.addEventListener('submit', (event) => {
   event.preventDefault();
   onSubmit?.(new FormData(event.target));

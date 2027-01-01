@@ -16,6 +16,7 @@ export function emptyState() {
     goals: [],
     cards: [],
     about: {},
+    payees: [],
     settings: { hideAmounts: false, initials: '' },
   };
 }
@@ -64,6 +65,7 @@ export function unlinkAccounts(state) {
   state.moves = [];
   state.cards = [];
   state.about = {};
+  state.payees = [];
   for (const account of state.accounts) { account.sourceId = null; delete account.remoteHidden; }
 }
 
@@ -99,6 +101,7 @@ export function applySnapshots(state, snapshots, now) {
   }
   state.cards = snapshots.findLast((s) => s.cards)?.cards ?? state.cards;
   state.about = snapshots.findLast((s) => s.about)?.about ?? state.about;
+  state.payees = snapshots.findLast((s) => s.payees)?.payees ?? state.payees;
   // An amount entered by hand after the database's latest one is overruled now, not in the past.
   for (const account of touched) if (amounts(newest(account.id)) !== amounts(account)) record(account, now);
   return [...touched].filter((a) => before.get(a.id) !== amounts(a)).length;
@@ -141,6 +144,14 @@ export function checkCards(list) {
     ...(c.wallet !== undefined && { wallet: text(c.wallet, 'the wallet line') }),
     links: (Array.isArray(c.links) ? c.links : wrong('no linked accounts')).map((l) => ({ label: text(l?.label, 'a label'), account: l.account === null ? null : typeof l.account === 'string' && l.account.length <= 200 ? l.account : wrong('a linked account') })),
   }));
+}
+
+// The people the owner pays, only to look at: { name, line?: what stands beneath }. Never an account number.
+export const isNumber = (text) => text.replace(/[\s-]/g, '').search(/\d{7}/) >= 0;
+export function checkPayees(list) {
+  const text = (v) => { if (typeof v !== 'string' || !v.trim() || v.length > 60 || isNumber(v)) throw new Error('The payees are wrong.'); return v; };
+  if (!Array.isArray(list)) throw new Error('The payees are wrong.');
+  return list.map((p) => ({ name: text(p?.name), ...(p.line !== undefined && { line: text(p.line) }) }));
 }
 
 export const exportJson = (state) => JSON.stringify({ app: 'bal', ...state }, null, 2);
@@ -194,6 +205,7 @@ export function importJson(text) {
   }));
   try { state.cards = checkCards(raw.cards ?? []); } catch { bad('a card in it is wrong'); }
   try { state.about = checkAbout(raw.about ?? {}); } catch { bad('a movement in it is wrong'); }
+  try { state.payees = checkPayees(raw.payees ?? []); } catch { bad('a payee in it is wrong'); }
   const s = raw.settings ?? {};
   state.settings.hideAmounts = s.hideAmounts === true;
   if (typeof s.initials === 'string') state.settings.initials = s.initials.slice(0, 3);

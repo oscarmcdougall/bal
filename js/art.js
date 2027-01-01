@@ -34,7 +34,16 @@ export const GLASS = `<svg width="76" height="88" viewBox="0 0 76 88" aria-hidde
   <g fill="none" stroke-linejoin="round"><path d="M13.3 77.2 45.3 15.6Q51.2 3.4 60.6 8.9L70.7 15.9" stroke="${M}" stroke-width="4.5"/><path d="M13.9 76.1 45.3 15.6Q51.2 3.4 60.6 8.9L69.7 15.2" stroke="#000" stroke-width="2.5"/></g>
   <path d="M4.9 19.8A21.1 6 0 0 0 47.2 19.8" fill="none" stroke="#fff" stroke-width="1.2"/></svg>`;
 
+// Two cards, and a building with a person; in quarters of a pixel of the screenshot, 7.51 to a point.
+const WIN = [156, 210, 264].flatMap((x) => [125, 188, 251, 314].map((y) => `M${x} ${y}h28v36h-28z`)).join('');
+export const CARDS = '<svg class="draw" width="76.4" height="58.5" viewBox="50 55.5 574 439" aria-hidden="true"><path d="M59.5 139H540V238H59.5z" fill="var(--band)"/><rect x="59.5" y="64.5" width="480" height="315" rx="52" fill="none" stroke="#fff" stroke-width="15"/><rect x="134.5" y="170" width="480" height="315" rx="52" fill="var(--box)" stroke="#fff" stroke-width="15"/><rect x="186" y="243" width="76" height="62" rx="11" fill="var(--mint)"/><path d="M186 380h82M284 380h82M381.5 380h82M479.5 380h82M186 425h181" stroke="#fff" stroke-width="16"/></svg>';
+export const PAYEE = `<svg class="draw" width="66.6" height="60.1" viewBox="87 48 500 451" aria-hidden="true"><path d="${WIN}" fill="var(--band)"/><path d="M194 372h54v68h-54z" fill="var(--mint)"/><path d="M112 440V97L331 49V364L315 381V69L127 110V440H294V464H88V440z" fill="#fff"/>
+  <g fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"><path d="M386 242V290C386 335 414 377 450 377S514 335 514 290V242M392 227C392 190 420 168 455 168M451 218C452 195 470 179 494 178M483 227C484 210 496 199 512 198M321 491V455C321 400 358 362 402 357M498 357C542 362 579 400 579 455V493"/><path d="M384 276C372 276 370 284 372 297S377 315 385 315M516 276C528 276 530 284 528 297S523 315 515 315" stroke-width="6"/></g>
+  <path d="M346 480V455C346 420 368 393 400 385Q424 406 450 406T500 385C532 393 554 420 554 455V480" fill="none" stroke="var(--band)" stroke-width="6"/></svg>`;
+
 export const ICON = {
+  fold: icon('<path d="m5 8.5 7 7 7-7"/>', 24),
+  cross: icon('<path d="M4 4 20 20M20 4 4 20"/>'),
   // Four squares, the first with a round corner and the last with its corner taken out; and a bell.
   squares: icon('<path d="M2.85 10H10V2.85H4.9Q2.85 2.85 2.85 4.9zM14 2.85H21.15V10H14zM2.85 14H10V21.15H2.85zM21.15 20.1V14H14V21.15H20.1"/>'),
   bell: icon('<path stroke-linejoin="round" d="M2.95 16.95H21.05C19.3 15.3 18.1 12.6 18.1 9V7.95A6.1 6.1 0 0 0 5.9 7.95V9C5.9 12.6 4.7 15.3 2.95 16.95z"/><path d="M9.7 20.2C10.2 21.5 11 22.1 12 22.1S13.8 21.5 14.3 20.2"/>'),

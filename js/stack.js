@@ -4,8 +4,8 @@ const EASE = 'cubic-bezier(.32, .72, 0, 1)';
 const TIME = 400, BEHIND = 30; // ms, and how far (%) the screen below moves along
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// draw(view) fills view.el; leave(view) is called when a screen is taken away; blocked() stops the edge swipe.
-export function createStack(host, { tabs, draw, leave, blocked }) {
+// draw(view) fills view.el; leave(view) is called when a screen is taken away; blocked() stops the edge swipe; settled(view) is told which screen lies on top.
+export function createStack(host, { tabs, draw, leave, blocked, settled }) {
   const boxes = {};
   let tab = tabs[0], running = [];
   for (const name of tabs) {
@@ -27,6 +27,7 @@ export function createStack(host, { tabs, draw, leave, blocked }) {
         view.el.inert = i < list.length - 1;
       });
     }
+    settled?.(top());
   }
   function finish() { for (const a of running) a.finish(); running = []; }
   // Moves the top screen from one place to another (0 = in place, 100 = out on the right) with what lies below.

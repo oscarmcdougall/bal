@@ -1,29 +1,30 @@
 // Offline use, and updates that are whole. VERSION and the SHA-256 of every file come from scripts/stamp.mjs.
 // A new version is only taken when each file is exactly the one it was built with: right after publishing, the host can
 // still hand out some old files. Then the install fails, the old version stays, and js/update.js tries again later.
-const VERSION = 'bf3db32b5ea1';
+const VERSION = '610f3f581332';
 const FILES = {
   'index.html': '86f34e58fb8e304950d7eda0ad1d90c2c29e1fc7db1d9d20c7f32fd46a808354',
-  'app.css': 'f8240ecb1f0f30478857729aab58aef5f7ce66f1d8e1adde135a030166f01184',
+  'app.css': '97c07ff69fbfcd685f82cdd2a66026580cc797b9f6ea902f9e2b43bb376dd124',
   'manifest.webmanifest': '05872ac8a74bfc5859b10f1009fa8e953b6595f51257f9bb562f66bc871f9f53',
   'fonts/Outfit.woff2': '92684e4acde79ef07758cd09380b7e01e9824d8b061eddeda046f78c166d7b12',
   'fonts/Jost-caps.woff2': 'ca11273d4c881260583c32b5ccfb9a99f0c930e84d09196fca234289679c08fc',
   'js/account.js': '838ac5a5f6dc4c8bd6584340472ed0e2f74f2d590c7421a73af444deebb3d8f7',
-  'js/app.js': 'b6a06c2600451de6f4fa8e8ef7c08c24a908ab9e223b4eecd09a7a30b2a4a1a4',
-  'js/art.js': '84eb58c7f9fe535c2dd05661e851118f54305f1f696fed183b279f00865d1beb',
+  'js/app.js': '624c44c6616a95da5e48b6db537f17bc83cb15fe708a2ec72d4d96c10df3f32d',
+  'js/art.js': '99a2fd6714c3869e413432662bb98910ce31f1f27b925ff7cfbbb7177155bcb8',
   'js/cards.js': 'aa50c192953c34b128c506818e8ba060edbd7514063f539a348b8a4d990c4d05',
   'js/config.js': 'c1f5f07070bcec9c1a13b7da9f3d96fa640dd9defae75f338b53c32687df648a',
   'js/cover.js': '997f9adf450fd34c4d9d24c9ee17819b4aac5d1da0647986b7600446f08f8d41',
   'js/icon.js': '585e1d7825ee2152928ca17bf00415de016ba167985a9a1eb84de463928ea679',
-  'js/link.js': '89d40cac86b1af1506cd136d2a7b30da75c23791f2289d56ceb24d43a00c8e7c',
-  'js/model.js': '37af402cb74cd4f36b2e9312c702e45fd87536c2bd9c10f7b94bcc4063223959',
+  'js/link.js': 'd992b8800932493c19f0543387335ef5f6a60bb44209c9c8453305348bf15be8',
+  'js/model.js': '9e4fe2c3507b3e65dc14b8a8e26306163a0ae9963a69693ae3b4015d8aa4b9f2',
   'js/money.js': 'af8db3d35d074c71fcb95bc38f7ea011bedaeb5e5bc438cac197dd20aad14ebb',
-  'js/moves.js': 'cdc2c5c79674b1f993af6eb377fadd4bda950590556ca607987c15cd5c5e4322',
+  'js/moves.js': 'b7df24318f35a6606eb432a2923844e38b0fc5fe47b61bb8bc080018340227ab',
+  'js/pay.js': '6c7eae5f42d04119a631dba87c976e9b383860c74ed9d1b62be34ff906425aab',
   'js/rows.js': '5b6f903db4d61fe0433b706a80a989e9e06e75121919c873eaeaf5e4359a1578',
   'js/seed.js': '38e9626e4c99326f75075a27fe819ec5928883189054280d1d824eaa55b9f8d0',
   'js/sheet.js': '29d207bebc7c60e3cfc5252e3083ce596f57a74b2b03e77de0a11ef09eb1d705',
-  'js/sources.js': 'd7b0171f55fdb78264b8d31dd998f2a99f5792e4145d34314378da0e77fc5855',
-  'js/stack.js': '056a4b030f36f9176c31951c2343fd9a351761c9432e9c5cb94c09d3b4296580',
+  'js/sources.js': 'd7ae4fa106b73c360068f2ffba8374465eb6284246aa64204ac8fa3ecf881dcd',
+  'js/stack.js': '685060b7c79070875631b31d256ebfb74fc92a973916cda6e24170724915f4a3',
   'js/store.js': '6a8fe9ace00fa78eaed30f8e43b81184c5b516d777aa33c199f1d3a21a0e6b1c',
   'js/update.js': '4354df60a9b81b3338ad1970d89b1ce48d44556005571dfb6b1d476af19c01af',
   'js/vault.js': 'ba568e3fb0c6cb9108ac53f7970bed1f4dbaef595246937f030face175e94a6e',
@@ -34,7 +35,7 @@ const FILES = {
   'icons/icon-512.png': '2db05d7701f8944735c02d7edc3d929247694aa86a7e5ac7eb9054a51c3ed264',
   'icons/icon-maskable-512.png': 'c19bd0b103ce8b212f5c109b6505a7e08b51ca90323647b174fd6af2fb8a5687',
   'icons/launch-1179x2556.png': '7d9e80c21f34f285a293dd44de98fee8085d2ded88e38c97519278762eea78ab',
-  'js/version.js': 'b2fc57f639f1abecf67b6634b0644c858df2789eea7e700c06375a84364d00db',
+  'js/version.js': '62fe9982ef72c38524318992ef914b4d33ae790f0c44dd0779952359be6f334b',
 };
 const CACHE = `bal-${VERSION}`;
 const address = (file) => new URL(file, self.registration.scope).href;

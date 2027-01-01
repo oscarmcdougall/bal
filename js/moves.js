@@ -63,6 +63,8 @@ export function accountEntries(state, account) {
   const batch = (e) => (e.pair ? batches.indexOf(e.pair) : -1);
   const start = entries.find((e) => e.kind === 'start');
   if (start) start.time = entries.reduce((first, e) => Math.min(first, e.time), start.time);
+  // With movements from before it, it only makes the sums right: the lists leave it out.
+  if (start && entries.some((e) => e !== start && batch(e) >= 0)) start.unseen = true;
   const order = new Map(entries.map((e, i) => [e, i]));
   entries.sort((a, b) => (b === start) - (a === start) || a.time - b.time || batch(b) - batch(a) || order.get(a) - order.get(b));
   let after = 0;

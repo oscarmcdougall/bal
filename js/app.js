@@ -161,19 +161,21 @@ function accountBody(view, account) {
 function moreView() {
   const s = settings();
   const source = !link.secret ? 'By hand' : link.checkedAt ? `Your database, checked ${when(link.checkedAt)}` : 'Your database, not checked yet';
-  return `<ul class="list">
-    ${rowHtml('hide-amounts', 'Hide amounts', '', '<span class="switch"></span>', ` role="switch" aria-checked="${s.hideAmounts}"`)}
-    ${link.secret ? '' : rowHtml('initials', 'Initials', esc(s.initials)) + rowHtml('add', 'Add an account')}
-    ${rowHtml('export', 'Export')}${rowHtml('import', 'Import')}${rowHtml('link', 'Data source', source)}
-    ${SINGLE ? '' : `${keptPicture() ? factHtml('Home Screen icon', keptAddress() ? 'Ready' : 'Not ready yet') : ''}${rowHtml('update', 'Check for updates', updateLine || `Version ${VERSION.slice(0, 7)}`)}`}
-    ${store.notice || !store.saved ? `<li><div class="row"><span>${esc(store.notice || 'Storage is blocked here: nothing is kept when Bal closes.')}</span></div></li>` : ''}</ul>`;
+  const version = updateLine || `Version ${VERSION.slice(0, 7)}${keptPicture() && !keptAddress() ? ', icon not ready yet' : ''}`;
+  const notice = store.notice || (store.saved ? '' : 'Storage is blocked here: nothing is kept when Bal closes.');
+  const group = (...rows) => `<ul class="list">${rows.join('')}</ul>`;
+  return group(rowHtml('hide-amounts', 'Hide amounts', '', '<span class="switch"></span>', ` role="switch" aria-checked="${s.hideAmounts}"`), ...(link.secret ? [] : [rowHtml('initials', 'Initials', esc(s.initials)), rowHtml('add', 'Add an account')]))
+    + group(rowHtml('export', 'Export'), rowHtml('import', 'Import'), rowHtml('link', 'Data source', source))
+    + (SINGLE ? '' : group(rowHtml('update', 'Check for updates', version)))
+    + (notice ? group(`<li><div class="row"><span>${esc(notice)}</span></div></li>`) : '');
 }
 
 // ---- Drawing a screen ----
 
 const CHANGES = 50;
 const TITLES = { ...TABS, changes: 'Latest changes' };
-const SCREENS = { accounts: accountsView, changes: () => '<div class="rows" role="list"></div>', moves: () => '', cards: () => '', more: moreView };
+// Cards and Pay & Transfer wait for a screenshot of the bank's own: until then the accounts, and nothing.
+const SCREENS = { accounts: accountsView, changes: () => '<div class="rows" role="list"></div>', moves: () => '', cards: accountsView, more: moreView };
 const big = (view) => Object.hasOwn(TABS, view.name);
 
 function barHtml(view, title) {
@@ -182,7 +184,7 @@ function barHtml(view, title) {
     return `<header class="bar small">${button('back', 'Back', ICON.back, ' back')}<h1 tabindex="-1">${esc(title)}</h1><div class="actions">
       ${view.name === 'account' ? `${view.part === 'past' ? button('search', 'Search', ICON.search) : ''}<button class="round" data-do="menu" data-id="${esc(view.id)}" aria-label="Options">${ICON.more}</button>` : ''}</div></header>`;
   }
-  const actions = view.name !== 'accounts' ? '' : `${button('arrange', 'Arrange accounts', ICON.squares)}${button('changes', 'Latest changes', ICON.bell)}<button class="round initials" data-do="tab" data-id="more" aria-label="More">${esc(settings().initials) || ICON.person}</button>`;
+  const actions = `${button('arrange', 'Arrange accounts', ICON.squares)}${button('changes', 'Latest changes', ICON.bell)}<button class="round initials" data-do="tab" data-id="more" aria-label="More">${esc(settings().initials) || ICON.person}</button>`;
   return `<header class="bar big"><div class="actions">${actions}</div><h1 tabindex="-1">${esc(title)}</h1></header>`;
 }
 
@@ -196,7 +198,7 @@ function draw(view) {
   const title = account ? account.name : TITLES[view.name];
   const under = view.name === 'account' ? `<div class="under"><p class="sum"><small>AVAIL:</small> <b>${money(account.available, account.currency)}</b></p><p class="sum2">BAL: ${money(account.balance, account.currency)}</p>${segHtml('part', PARTS, view.part, 'What to show')}</div>` : '';
   const body = account ? accountBody(view, account) : SCREENS[view.name](view);
-  const padded = view.name === 'accounts' && M.visibleAccounts(store.state).length ? ' pad' : '';
+  const padded = big(view) ? ' pad' : '';
   const html = `${barHtml(view, title)}${under}${view.query === null || view.query === undefined ? '' : searchHtml(view)}`;
   if (!scroller) {
     view.el.innerHTML = `<div class="head"></div><div class="scroll"><div class="pull" aria-hidden="true">${SPINNER}</div>${big(view) ? `<div class="large-title" aria-hidden="true"><p>${esc(title)}</p></div>` : ''}<div class="view"></div></div>`;
@@ -511,7 +513,7 @@ function setPull(height, pulls = document.querySelectorAll('.pull'), dragging = 
   }
 }
 function bindPull(view) {
-  if (view.name !== 'accounts' && view.name !== 'account') return;
+  if (!['accounts', 'cards', 'account'].includes(view.name)) return;
   const scroller = view.el.querySelector('.scroll'), pull = [view.el.querySelector('.pull')];
   let startY = null, startX = 0, height = 0;
   scroller.addEventListener('touchstart', (e) => {

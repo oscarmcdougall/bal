@@ -138,6 +138,8 @@ nav .i { overflow: visible; }
 .list { list-style: none; padding: 0; background: var(--bar); border-bottom: var(--px) solid var(--hair2); }
 .list > li { position: relative; }
 .list > li + li::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; border-top: var(--px) solid var(--hair2); }
+/* On a tab: in blocks, as the accounts */
+.view.pad .list { margin-bottom: 12.1px; border: 0; border-radius: 17px; background: var(--surface); overflow: hidden; }
 .row { display: flex; align-items: center; gap: 12.5px; width: 100%; min-height: calc(182px / 3); padding: 8px 17px 8px 16px; font-size: 17px; line-height: 21px; text-align: left; }
 .row > span { min-width: 0; }
 .row .grow { flex: 1; overflow-wrap: anywhere; }

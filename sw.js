@@ -1,14 +1,14 @@
 // Offline use, and updates that are whole. VERSION and the SHA-256 of every file come from scripts/stamp.mjs.
 // A new version is only taken when each file is exactly the one it was built with: right after publishing, the host can
 // still hand out some old files. Then the install fails, the old version stays, and js/update.js tries again later.
-const VERSION = 'c8813c120164';
+const VERSION = '9767974fbd1e';
 const FILES = {
   'index.html': '86f34e58fb8e304950d7eda0ad1d90c2c29e1fc7db1d9d20c7f32fd46a808354',
-  'app.css': '10d6afb749bb00bbed198ac8c1372339e9626b027de5f49e9a0ff038b9aae627',
+  'app.css': '0f6676c8474ea6d69175253b7d8d41d276ef94e270b20e5f7cc816efdb36b4dd',
   'manifest.webmanifest': '05872ac8a74bfc5859b10f1009fa8e953b6595f51257f9bb562f66bc871f9f53',
   'fonts/Outfit.woff2': '92684e4acde79ef07758cd09380b7e01e9824d8b061eddeda046f78c166d7b12',
   'fonts/Jost-caps.woff2': 'ca11273d4c881260583c32b5ccfb9a99f0c930e84d09196fca234289679c08fc',
-  'js/app.js': '4943aeca3ae8d5183006e98ff05958ef7fedbab15ec1ac5ae1861cf3780c3959',
+  'js/app.js': 'a1513efb6f8d45f04eb4387042926af7f4768073577d47903c857dccb3428fd3',
   'js/art.js': 'e7e3eea6899cf2921f76cd48e1a1bf2a96ca134dd36b2fbfa6daca3d3c6600c6',
   'js/config.js': 'c1f5f07070bcec9c1a13b7da9f3d96fa640dd9defae75f338b53c32687df648a',
   'js/cover.js': '997f9adf450fd34c4d9d24c9ee17819b4aac5d1da0647986b7600446f08f8d41',
@@ -32,7 +32,7 @@ const FILES = {
   'icons/icon-512.png': '2db05d7701f8944735c02d7edc3d929247694aa86a7e5ac7eb9054a51c3ed264',
   'icons/icon-maskable-512.png': 'c19bd0b103ce8b212f5c109b6505a7e08b51ca90323647b174fd6af2fb8a5687',
   'icons/launch-1179x2556.png': '7d9e80c21f34f285a293dd44de98fee8085d2ded88e38c97519278762eea78ab',
-  'js/version.js': '9e01b61b426534ea32934eb35c6d4fec54bc90cac7df4a374356ae935529d713',
+  'js/version.js': '2fd495a3d7300c9555088ff4607adf7f1a740dbbba6fc055c4dfbfc627dcc9f3',
 };
 const CACHE = `bal-${VERSION}`;
 const address = (file) => new URL(file, self.registration.scope).href;

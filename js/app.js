@@ -5,7 +5,7 @@ import { openVault } from './vault.js';
 import { openLink, prepareIcon } from './link.js';
 import { openStore } from './store.js';
 import { tileSvg, TILE_NAMES, ICON } from './art.js';
-import { showIcon, keepIcon } from './icon.js';
+import { showIcon, keepIcon, findAddress, givesPicture, keptAddress, keptPicture } from './icon.js';
 import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
 import { fitScreen, screenLine } from './viewport.js';
@@ -159,6 +159,7 @@ function moreView() {
       ${row('import', 'Import', 'Replaces what is in Bal now')}
       ${row('link', 'Data source', !link.secret ? 'By hand' : link.checkedAt ? `Your database, checked ${when(link.checkedAt)}` : 'Your database, not checked yet')}</ul>
     <p class="note">${store.saved ? `Your data is kept only on this device. ${link.secret ? 'Amounts come from your own database; nothing you enter here goes to it.' : 'Nothing is sent anywhere.'}` : 'Storage is blocked here, so changes are lost when you close this page.'}</p>
+    ${SINGLE || !keptPicture() ? '' : `<h2 class="group">Home Screen icon</h2><div class="panel own-icon">${keptAddress() ? `<img src="${esc(keptAddress())}" width="60" height="60" alt=""><p>This is the picture iOS gets when you add Bal to the Home Screen. An icon that is already there stays as it is.</p>` : '<p>Your own icon isn’t ready yet. Pull down on Accounts to try again.</p>'}</div>`}
     ${SINGLE ? '' : `<h2 class="group">About</h2><ul class="list">${row('update', 'Check for updates', `Version ${VERSION.slice(0, 7)}`, ICON.refresh)}</ul>`}
     <p class="note" id="screen-line">${esc(screenLine(STANDALONE))}</p>
     <p class="note">Bal is not connected to a bank. Title font: Jost, SIL Open Font License.</p>`;
@@ -401,7 +402,8 @@ async function refresh({ quiet = false } = {}) {
   $('#pull').classList.add('busy');
   const { secret } = link;
   try {
-    const { last, snapshots } = await fetchSnapshots(await openVault(secret), link.n);
+    const vault = await openVault(secret);
+    const { last, snapshots } = await fetchSnapshots(vault, link.n);
     if (secret !== link.secret) return; // another link was pasted meanwhile
     if (link.changed) M.unlinkAccounts(store.state);
     const changed = M.applySnapshots(store.state, snapshots, now());
@@ -410,7 +412,8 @@ async function refresh({ quiet = false } = {}) {
     if (!quiet || snapshots.length) commit(quiet ? '' : changed ? `${plural(changed, 'account')} changed` : 'No changes');
     link.save();
     const icon = snapshots.findLast((s) => s.icon !== undefined)?.icon;
-    if (icon !== undefined && await keepIcon(icon)) reloadForIcon();
+    if (icon !== undefined) keepIcon(icon);
+    findAddress(vault).then((found) => found && secret === link.secret && reloadForIcon());
   } catch (error) {
     if (secret !== link.secret) return;
     const since = link.checkedAt ? ` Amounts as of ${when(link.checkedAt)}.` : '';
@@ -426,10 +429,8 @@ async function refresh({ quiet = false } = {}) {
 // Safari collects a page's icons while it loads. So after the first fetch of a picture the page loads once more, with it.
 // An icon that is already on the Home Screen never changes: it has to be added again.
 async function reloadForIcon() {
-  if (STANDALONE || !navigator.serviceWorker) return;
-  await navigator.serviceWorker.ready;
-  for (let i = 0; i < 20 && !navigator.serviceWorker.controller; i++) await new Promise((done) => setTimeout(done, 100));
-  if (sheet.open) return;
+  if (STANDALONE) return;
+  while (sheet.open) await new Promise((done) => setTimeout(done, 300));
   try { sessionStorage.setItem('bal.icon-new', '1'); } catch { return; }
   location.reload();
 }
@@ -569,7 +570,8 @@ if (!SINGLE) {
   try {
     if (sessionStorage.getItem('bal.icon-new')) {
       sessionStorage.removeItem('bal.icon-new');
-      toast('Your own icon is ready. You can add Bal to the Home Screen now.');
+      const address = keptAddress();
+      if (address) givesPicture(address).then((ok) => toast(ok ? 'Your own icon is ready. You can add Bal to the Home Screen now.' : 'Your own icon can’t be fetched now. Load the page again before you add Bal to the Home Screen.'));
     }
   } catch { /* storage blocked */ }
   addEventListener('hashchange', () => connect(secretFrom(location.hash)));

@@ -118,6 +118,9 @@ nav .i { overflow: visible; }
 .track i { display: block; height: 100%; background: var(--mint); border-radius: 5px; }
 .goal small { display: block; font-size: 14px; color: var(--soft); }
 
+.own-icon { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--soft); }
+.own-icon img { flex: none; border-radius: 13.5px; background: var(--raised); }
+
 /* Buttons and sheet */
 .main, .quiet, .danger { display: block; width: 100%; min-height: 50px; border-radius: 25px; font-weight: 600; text-align: center; }
 .main { background: var(--mint); color: #04140b; }

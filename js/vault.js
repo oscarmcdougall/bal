@@ -11,11 +11,17 @@ export async function openVault(secret) {
   const derivation = (info) => ({ name: 'HKDF', hash: 'SHA-256', salt: utf8.encode('bal'), info: utf8.encode(info) });
   const token = toB64u(new Uint8Array(await crypto.subtle.deriveBits(derivation('bal/access/v1'), root, 256)));
   const key = await crypto.subtle.deriveKey(derivation('bal/data/v1'), root, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(token)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const hashOf = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const hash = await hashOf(token);
   const params = (iv, n) => ({ name: 'AES-GCM', iv, additionalData: utf8.encode(`bal/snapshot/v1/${n}`) });
   return {
     token, // shown to the database to be let in
     hash, // what the database keeps of it
+    // For the address of the Home Screen icon, which others get to see: opens that picture and nothing else.
+    async icon() {
+      const own = toB64u(new Uint8Array(await crypto.subtle.deriveBits(derivation('bal/icon/v1'), root, 256)));
+      return { token: own, hash: await hashOf(own) };
+    },
     async seal(n, value) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const body = new Uint8Array(await crypto.subtle.encrypt(params(iv, n), key, utf8.encode(JSON.stringify(value))));

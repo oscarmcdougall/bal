@@ -1,7 +1,7 @@
 // Offline use: the app's own files come from the cache; everything else goes to the network untouched.
 // VERSION is written by scripts/build.mjs from the files' contents, so a changed app is a new cache.
-const VERSION = '91e02aceb1c6';
-const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'fonts/Jost.woff2', 'js/app.js', 'js/art.js', 'js/chart.js', 'js/config.js', 'js/link.js', 'js/model.js', 'js/money.js', 'js/seed.js', 'js/sources.js', 'js/store.js', 'js/vault.js', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/launch-1179x2556.png'];
+const VERSION = '3708a5c4dc02';
+const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'fonts/Jost.woff2', 'js/app.js', 'js/art.js', 'js/chart.js', 'js/config.js', 'js/link.js', 'js/model.js', 'js/money.js', 'js/seed.js', 'js/sources.js', 'js/store.js', 'js/vault.js', 'js/viewport.js', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/launch-1179x2556.png'];
 const CACHE = `bal-${VERSION}`;
 const OWN = new Set(FILES.map((file) => new URL(file, self.registration.scope).href));
 

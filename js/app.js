@@ -5,6 +5,7 @@ import { openVault } from './vault.js';
 import { openLink, prepareIcon } from './link.js';
 import { openStore } from './store.js';
 import { tileSvg, TILE_NAMES, ICON } from './art.js';
+import { fitScreen } from './viewport.js';
 import { chartHtml, bindChart } from './chart.js';
 
 const SINGLE = globalThis.BAL_SINGLE === true; // the one-file version: no database, no service worker
@@ -509,10 +510,7 @@ sheet.addEventListener('submit', (event) => {
 });
 addEventListener('storage', () => { try { store.reload(); render(); } catch { /* another tab wrote something unreadable: keep what we have */ } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!sheet.open) render(); refresh({ quiet: true }); } }); // "today" may have become "yesterday"
-visualViewport?.addEventListener('resize', () => {
-  const covered = innerHeight - visualViewport.height;
-  document.documentElement.style.setProperty('--keyboard', `${covered > 80 ? covered : 0}px`);
-});
+fitScreen(STANDALONE);
 
 render();
 bindPull();

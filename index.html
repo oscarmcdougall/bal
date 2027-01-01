@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="en-NZ" class="starting">
+<html lang="en-NZ">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark">
 <title>Bal</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://ycglwjwngvkioxerspzd.supabase.co/rest/v1/rpc/bal_icon; connect-src 'self' https://ycglwjwngvkioxerspzd.supabase.co/rest/v1/rpc/bal_fetch; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NIwAfE8i90KlJfY/cUxVNjfb/eZgM/hmrAmdSJtI1uE='; style-src 'self' 'sha256-Rg3rLtTvsoB6R8pz/GFE4HUAFuJR0U2H+XjhDJvhJKI='; font-src 'self'; img-src 'self' https://ycglwjwngvkioxerspzd.supabase.co/rest/v1/rpc/bal_icon; connect-src 'self' https://ycglwjwngvkioxerspzd.supabase.co/rest/v1/rpc/bal_fetch; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#171B1A">
 <meta name="format-detection" content="telephone=no">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,9 +17,39 @@
 <link rel="icon" href="icons/plain.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/plain-180.png">
 <link rel="apple-touch-startup-image" href="icons/launch-plain-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)">
-<link rel="stylesheet" href="app.css">
+<style>
+/* All that the first frame needs, so that it waits for no file: before it iOS would show its own white. app.css comes after it. */
+:root { color-scheme: dark; }
+html, body { margin: 0; background: #1b1b1b; }
+#start { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; z-index: 9; overflow: hidden; background: #1b1b1b; pointer-events: none; }
+#start .bands { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#start canvas { position: absolute; left: calc(50% - 50px + .5px / 3); top: calc(50% - 50px); width: 100px; height: 100px; }
+#start .spinner { position: absolute; left: calc(50% - 18.6px); top: calc(50% + 69.8px); width: 35px; height: 35px; fill: #1AE480; animation: turn .8s steps(8) infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+noscript { position: relative; z-index: 10; color: #fff; }
+</style>
 </head>
-<body>
+<body bgcolor="#1b1b1b">
+<div id="start" aria-hidden="true"><svg class="bands" viewBox="0 0 738 1600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="b1" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="677"><stop offset="0" stop-color="#1AE480" stop-opacity="0.135"/><stop offset="1" stop-color="#1AE480" stop-opacity="0.088"/></linearGradient><linearGradient id="b2" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="677" y2="905"><stop offset="0" stop-color="#1AE480" stop-opacity="0.174"/><stop offset="1" stop-color="#1AE480" stop-opacity="0.128"/></linearGradient><linearGradient id="b3" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="677" y2="905"><stop offset="0" stop-color="#1AE480" stop-opacity="0.128"/><stop offset="1" stop-color="#1AE480" stop-opacity="0.174"/></linearGradient><linearGradient id="b4" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="99.4" y2="677"><stop offset="0" stop-color="#1AE480" stop-opacity="0"/><stop offset="0.35" stop-color="#1AE480" stop-opacity="0.027"/><stop offset="1" stop-color="#1AE480" stop-opacity="0.053"/></linearGradient></defs>
+  <path fill="url(#b1)" d="M249.5 -400V0L243.5 677L440 480Q500 420 500 335L503 0V-400Z"/><path fill="url(#b2)" d="M-400 678L243.5 675L52 869Q-8 929 -93 929H-400Z"/><path fill="url(#b3)" d="M-400 678L243.5 675L52 869Q-8 929 -93 929H-400Z" transform="rotate(180 369 799.7)"/><path fill="url(#b4)" d="M249.5 -400V0L243.5 677L440 480Q500 420 500 335L503 0V-400Z" transform="rotate(180 369 799.7)"/></svg><svg class="spinner" viewBox="0 0 35 35" aria-hidden="true"><rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="1" transform="rotate(45 17.5 17.5)"/><rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="0.72" transform="rotate(0 17.5 17.5)"/><rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="0.55" transform="rotate(-45 17.5 17.5)"/><rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="0.4" transform="rotate(-90 17.5 17.5)"/><rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="0.27" transform="rotate(-135 17.5 17.5)"/><rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="0.27" transform="rotate(-180 17.5 17.5)"/><rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="0.27" transform="rotate(-225 17.5 17.5)"/><rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="0.27" transform="rotate(-270 17.5 17.5)"/></svg><canvas width="300" height="300"></canvas></div>
+<script>
+// The owner's mark, if it is known: as runs of equal pixels (js/start.js), because that needs no decoding and so is in the first frame too.
+(() => {
+  try {
+    const start = document.getElementById('start'), runs = localStorage.getItem('bal.mark');
+    // In the Home Screen app the window can begin one status bar short; the launch picture never is, and the mark stays where it was.
+    if (navigator.standalone && screen.height > screen.width) start.style.height = `${screen.height}px`;
+    if (!runs) return;
+    const canvas = start.querySelector('canvas'), pen = canvas.getContext('2d'), pixels = pen.createImageData(300, 300);
+    let at = 0;
+    for (let i = 0; i < runs.length; i += 5) for (let n = runs.charCodeAt(i + 4) - 32; n > 0; n--) for (let k = 0; k < 4; k++) pixels.data[at++] = runs.charCodeAt(i + k) - 32;
+    if (at !== pixels.data.length) return;
+    pen.putImageData(pixels, 0, 0);
+    canvas.dataset.drawn = '';
+  } catch { /* js/start.js draws it */ }
+})();
+</script>
+<link rel="stylesheet" href="app.css">
 <div class="app">
   <main id="screens"></main>
   <nav id="tabs" aria-label="Main"></nav>

@@ -32,21 +32,24 @@ export function takePlace() {
 
 // isBusy(): is somebody doing something. getPlace(): what to come back to. reload() is there for tests.
 export function startUpdates({ container = navigator.serviceWorker, isBusy, getPlace, reload = () => location.reload() }) {
-  let registration = null, checking = null, lastCheck = 0, waiting = null, retry = null, retries = 0;
+  let registration = null, checking = null, lastCheck = 0, waiting = null, gone = false, retry = null, retries = 0;
 
   function reloadFor(version) {
     let tried;
     try { tried = JSON.parse(sessionStorage.getItem(TRIED)) ?? []; } catch { tried = []; }
     if (waiting || tried.filter((v) => v === version).length >= 2) return;
-    waiting = setInterval(() => {
-      if (isBusy()) return;
+    const go = () => {
+      if (gone || isBusy()) return;
+      gone = true;
       clearInterval(waiting); // and `waiting` stays set: one reload per page
       try {
         sessionStorage.setItem(TRIED, JSON.stringify([...tried, version]));
         sessionStorage.setItem(PLACE, JSON.stringify({ ...getPlace(), at: Date.now() }));
       } catch { return; } // can't remember having reloaded: then rather wait for the next start
       reload();
-    }, 300);
+    };
+    waiting = setInterval(go, 300);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) go(); }); // at once: iOS soon stops the clock
   }
   async function compare() {
     const version = await askVersion(registration.active);

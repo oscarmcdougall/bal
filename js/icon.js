@@ -39,6 +39,7 @@ export function keepIcon(picture, kind = 'icon') {
   const { key, address } = KINDS[kind];
   try {
     localStorage.removeItem(address);
+    if (kind === 'launch') localStorage.removeItem('bal.mark'); // js/start.js
     if (picture) localStorage.setItem(key, picture); else localStorage.removeItem(key);
   } catch { return false; }
   showIcon();

@@ -6,7 +6,7 @@ import { openVault } from './vault.js';
 import { openLink, prepareIcon } from './link.js';
 import { openStore } from './store.js';
 import { tileSvg, TILE_NAMES, ICON, SPINNER } from './art.js';
-import { startScreen, endStart } from './start.js';
+import { startScreen, endStart, keepMark } from './start.js';
 import { showIcon, keepIcon, findAddress, keptPicture, readyPictures } from './icon.js';
 import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
@@ -619,7 +619,7 @@ async function refresh({ quiet = false } = {}) {
     const icon = snapshots.findLast((s) => s.icon !== undefined)?.icon;
     if (icon !== undefined) keepIcon(icon);
     const mark = snapshots.findLast((s) => s.launch !== undefined)?.launch;
-    if (mark !== undefined) keepIcon(mark, 'launch');
+    if (mark !== undefined && keepIcon(mark, 'launch')) keepMark().catch(() => {});
     findAddress(vault).then((found) => { if (secret === link.secret) { if (found) reloadForIcon(); else sayReady(); } });
   } catch (error) {
     if (secret !== link.secret) return;
@@ -664,12 +664,13 @@ function connect(secret) {
 
 // ---- Updates ----
 
-let touching = false, lastMove = 0;
+let touching = false, lastMove = 0, updateNow = false;
 for (const type of ['touchstart', 'touchend', 'touchcancel']) addEventListener(type, (event) => { touching = event.touches.length > 0; lastMove = Date.now(); }, { passive: true, capture: true });
 addEventListener('scroll', () => { lastMove = Date.now(); }, { passive: true, capture: true });
 
 const updates = SINGLE ? null : startUpdates({
-  isBusy: () => sheet.open || touching || refreshing || Date.now() - lastMove < 600
+  // A reload shows the start screen again, so it waits until Bal is in the background, unless it was asked for. The next start has the new version anyway.
+  isBusy: () => sheet.open || refreshing || (!document.hidden && (!updateNow || touching || Date.now() - lastMove < 600))
     || [...document.querySelectorAll('input:not([type=radio])')].some((input) => input.value || input === document.activeElement),
   getPlace: () => ({
     tab: stack.tab,
@@ -680,6 +681,7 @@ const updates = SINGLE ? null : startUpdates({
 const ANSWERS = { newest: 'Newest version', new: 'New version, opening…', incomplete: 'New version, not complete yet', unreachable: 'No connection', unsupported: 'Load the page again to update' };
 let updateLine = '';
 async function checkForUpdate() {
+  updateNow = true;
   const say = (text) => { updateLine = text; const line = $('[data-do=update] small'); if (line) line.textContent = text; };
   say('Looking…');
   say(ANSWERS[await updates.check()]);
@@ -855,9 +857,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { if
 })();
 fitScreen(STANDALONE);
 startScreen();
-startCover();
-
 const place = SINGLE ? null : takePlace();
+startCover(Boolean(place));
 for (const [name, views] of Object.entries(place?.stacks ?? {})) {
   if (!Object.hasOwn(TABS, name)) continue;
   stack.all()[name][0].scroll = views[0]?.scroll;

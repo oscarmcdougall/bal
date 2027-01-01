@@ -43,7 +43,8 @@ async function mark() {
   } catch { /* the cover does its work without a mark too */ }
 }
 
-export function startCover() {
+// reloaded: this page took the place of another one, maybe in the background, where it has to be covered from the start.
+export function startCover(reloaded = false) {
   cover = Object.assign(document.createElement('div'), { id: 'cover', popover: 'manual', ariaHidden: 'true' });
   cover.setAttribute('popover', 'manual'); // above an open sheet
   cover.append(Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }));
@@ -58,6 +59,7 @@ export function startCover() {
     cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'ease-out' }).onfinish = done;
   };
   document.addEventListener('visibilitychange', () => (document.hidden ? show() : hide()));
+  if (reloaded && document.hidden) show();
   addEventListener('pagehide', show);
   addEventListener('pageshow', () => { if (!document.hidden) hide(); });
 }

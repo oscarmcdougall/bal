@@ -39,7 +39,7 @@ export const ICON = {
   more: '<svg class="i dots" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg>',
   cardDots: '<svg width="20" height="4.4" viewBox="0 0 20 4.4" aria-hidden="true"><circle cx="2.2" cy="2.2" r="2.1"/><circle cx="10" cy="2.2" r="2.1"/><circle cx="17.8" cy="2.2" r="2.1"/></svg>',
   person: icon('<circle cx="12" cy="8" r="4.5"/><path d="M3.5 21.5a8.5 8.5 0 0 1 17 0"/>'),
-  back: icon('<path d="M22.5 12H3M11 3.6 2.6 12l8.4 8.4"/>'),
+  back: icon('<path d="M22.2 12.35H3.6M11.1 4.85l-7.5 7.5 7.5 7.5"/>'),
   search: icon('<circle cx="9.5" cy="9" r="7"/><path d="m14.6 14 8 8"/>'),
   chevron: icon('<path d="m9 5 7 7-7 7"/>', 18),
   refresh: icon('<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6L21 9M21 3v6h-6"/>', 16),

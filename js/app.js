@@ -531,7 +531,8 @@ async function refresh({ quiet = false } = {}) {
   setBusy(true);
   const { secret } = link;
   try {
-    if (store.movesLost) Object.assign(link, { n: 0, moves: [] });
+    // Nothing here: then everything is asked for again, whatever the link says was taken.
+    if (store.movesLost || !store.state.accounts.length) Object.assign(link, { n: 0, moves: [] });
     const vault = await openVault(secret);
     const { last, snapshots } = await fetchSnapshots(vault, link.n);
     const counts = snapshots.findLast((s) => s.moves)?.moves;

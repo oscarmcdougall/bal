@@ -98,6 +98,11 @@ export function changeList(state, accountId = null) {
   }).reverse();
 }
 
+// Another link may mean another database: its accounts are then found again by id or name.
+export function unlinkAccounts(state) {
+  for (const account of state.accounts) { account.sourceId = null; delete account.remoteHidden; }
+}
+
 // Takes in snapshots from the database, oldest first. Taking in the same ones again changes nothing. An account is known
 // by sourceId; the first time, one from an import (same id) or entered by hand (same name) is linked, so its history goes on.
 // Name and amounts follow the database; picture, order and goals stay the phone's own.

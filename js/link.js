@@ -5,21 +5,21 @@ import { secretFrom } from './sources.js';
 const KEY = 'bal.link';
 
 export function openLink(location, standalone = false) {
-  const link = { secret: null, n: 0, checkedAt: null, save, connect, disconnect };
+  const link = { secret: null, n: 0, checkedAt: null, changed: false, save, connect, disconnect };
   let taken = null; // the key that this app last took from its address
   try {
     const kept = JSON.parse(localStorage.getItem(KEY));
     taken = kept?.taken ?? null;
-    if (secretFrom(kept?.secret ?? '') && Number.isSafeInteger(kept.n)) Object.assign(link, { secret: kept.secret, n: kept.n, checkedAt: kept.checkedAt ?? null });
+    if (secretFrom(kept?.secret ?? '') && Number.isSafeInteger(kept.n)) Object.assign(link, { secret: kept.secret, n: kept.n, checkedAt: kept.checkedAt ?? null, changed: kept.changed === true });
   } catch { /* storage blocked or unreadable: the address can still bring the link */ }
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ secret: link.secret, n: link.n, checkedAt: link.checkedAt, taken })); } catch { /* works until the app closes */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ secret: link.secret, n: link.n, checkedAt: link.checkedAt, changed: link.changed, taken })); } catch { /* works until the app closes */ }
   }
   // Returns whether this is another link than before.
   function connect(secret) {
     if (!secret || secret === link.secret) return false;
-    Object.assign(link, { secret, n: 0, checkedAt: null });
+    Object.assign(link, { secret, n: 0, checkedAt: null, changed: true });
     save();
     return true;
   }

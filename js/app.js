@@ -5,6 +5,8 @@ import { openVault } from './vault.js';
 import { openLink, prepareIcon } from './link.js';
 import { openStore } from './store.js';
 import { tileSvg, TILE_NAMES, ICON } from './art.js';
+import { startUpdates, takePlace } from './update.js';
+import { VERSION } from './version.js';
 import { fitScreen } from './viewport.js';
 import { chartHtml, bindChart } from './chart.js';
 
@@ -156,6 +158,7 @@ function moreView() {
       ${row('import', 'Import', 'Replaces what is in Bal now')}
       ${row('link', 'Data source', !link.secret ? 'By hand' : link.checkedAt ? `Your database, checked ${when(link.checkedAt)}` : 'Your database, not checked yet')}</ul>
     <p class="note">${store.saved ? `Your data is kept only on this device. ${link.secret ? 'Amounts come from your own database; nothing you enter here goes to it.' : 'Nothing is sent anywhere.'}` : 'Storage is blocked here, so changes are lost when you close this page.'}</p>
+    ${SINGLE ? '' : `<h2 class="group">About</h2><ul class="list">${row('update', 'Check for updates', `Version ${VERSION.slice(0, 7)}`, ICON.refresh)}</ul>`}
     <p class="note">Bal is not connected to a bank. Title font: Jost, SIL Open Font License.</p>`;
 }
 
@@ -398,8 +401,9 @@ async function refresh({ quiet = false } = {}) {
   try {
     const { last, snapshots } = await fetchSnapshots(await openVault(secret), link.n);
     if (secret !== link.secret) return; // another link was pasted meanwhile
+    if (link.changed) M.unlinkAccounts(store.state);
     const changed = M.applySnapshots(store.state, snapshots, now());
-    Object.assign(link, { n: last, checkedAt: now() });
+    Object.assign(link, { n: last, checkedAt: now(), changed: false });
     // The amounts first: if the app stops in between, the same rows simply come again.
     if (!quiet || snapshots.length) commit(quiet ? '' : changed ? `${plural(changed, 'account')} changed` : 'No changes');
     link.save();
@@ -420,6 +424,29 @@ function connect(secret) {
   prepareIcon(link, STANDALONE);
   render();
   refresh();
+}
+
+// ---- Updates ----
+
+let touching = false, lastMove = 0;
+for (const type of ['touchstart', 'touchend', 'touchcancel']) addEventListener(type, (event) => { touching = event.touches.length > 0; lastMove = Date.now(); }, { passive: true, capture: true });
+addEventListener('scroll', () => { lastMove = Date.now(); }, { passive: true, capture: true });
+
+const updates = SINGLE ? null : startUpdates({
+  isBusy: () => sheet.open || touching || refreshing || Date.now() - lastMove < 600
+    || [...document.querySelectorAll('input:not([type=radio])')].some((input) => input.value || input === document.activeElement),
+  getPlace: () => ({ ...ui, scroll: $('#main').scrollTop }),
+});
+
+async function checkForUpdate() {
+  toast('Looking for a new version…');
+  toast({
+    newest: 'You have the newest version.',
+    new: 'There is a new version. Bal opens it now.',
+    incomplete: 'There is a new version, but it isn’t complete yet. Bal tries again by itself.',
+    unreachable: 'Bal can’t look for a new version now: no connection.',
+    unsupported: 'This browser can’t update Bal by itself. Load the page again.',
+  }[await updates.check()]);
 }
 
 // ---- Pull to refresh ----
@@ -469,6 +496,7 @@ const ACTIONS = {
   goal: goalSheet,
   initials: initialsSheet,
   hidden: hiddenSheet,
+  update: checkForUpdate,
   link: linkSheet,
   'refresh-now': () => { closeSheet(); refresh(); },
   disconnect: () => confirmSheet('Disconnect?', 'The amounts stay as they are now and you change them by hand. To connect again you need the private link.', 'Disconnect', () => {
@@ -512,7 +540,10 @@ addEventListener('storage', () => { try { store.reload(); render(); } catch { /*
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!sheet.open) render(); refresh({ quiet: true }); } }); // "today" may have become "yesterday"
 fitScreen(STANDALONE);
 
+const place = SINGLE ? null : takePlace();
+if (place && Object.hasOwn(TABS, place.tab)) Object.assign(ui, { tab: place.tab, account: place.account, page: place.page });
 render();
+if (place) $('#main').scrollTop = place.scroll;
 bindPull();
 if (!SINGLE) {
   prepareIcon(link, STANDALONE);
@@ -521,6 +552,5 @@ if (!SINGLE) {
 }
 if (store.notice) toast(store.notice);
 if (!SINGLE) {
-  navigator.serviceWorker?.register('sw.js').catch((error) => console.warn('Offline use is not available:', error.message));
   navigator.storage?.persist?.().catch(() => {});
 }

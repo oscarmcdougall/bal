@@ -24,6 +24,11 @@ export const tileSvg = (key) =>
 
 const icon = (body, size = 24) => `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 // Eight spokes; the brightest goes round clockwise and the ones behind it fade.
+// The bands behind the start screen, measured in the owner's screenshot (738 x 1600): two shapes, and the same two turned round the middle.
+const band = (id, stops, y1, y2) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y1}" y2="${y2}">${stops.map(([at, o]) => `<stop offset="${at}" stop-color="#1AE480" stop-opacity="${o}"/>`).join('')}</linearGradient>`;
+const UPPER = 'M249.5 -400V0L243.5 677L440 480Q500 420 500 335L503 0V-400Z', SIDE = 'M-400 678L243.5 675L52 869Q-8 929 -93 929H-400Z', TURN = 'transform="rotate(180 369 799.7)"';
+export const BANDS = `<svg class="bands" viewBox="0 0 738 1600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${band('b1', [[0, .135], [1, .088]], 0, 677)}${band('b2', [[0, .174], [1, .128]], 677, 905)}${band('b3', [[0, .128], [1, .174]], 677, 905)}${band('b4', [[0, 0], [.35, .027], [1, .053]], 99.4, 677)}</defs>
+  <path fill="url(#b1)" d="${UPPER}"/><path fill="url(#b2)" d="${SIDE}"/><path fill="url(#b3)" d="${SIDE}" ${TURN}/><path fill="url(#b4)" d="${UPPER}" ${TURN}/></svg>`;
 export const SPINNER = `<svg class="spinner" viewBox="0 0 35 35" aria-hidden="true">${[1, .72, .55, .4, .27, .27, .27, .27].map((o, i) => `<rect x="15" y="0" width="5" height="12.7" rx="2.5" opacity="${o}" transform="rotate(${45 - i * 45} 17.5 17.5)"/>`).join('')}</svg>`;
 
 const DOLLAR = '<path stroke-width="1.7" d="M14.7 9.5Q14.3 8 12.1 8T9.5 9.9Q9.5 11.4 12.1 11.9T14.8 13.9Q14.8 15.8 12.1 15.8T9.3 14.1M12.1 6.8V8M12.1 15.8V17"/>';

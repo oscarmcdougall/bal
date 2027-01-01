@@ -414,6 +414,13 @@ dialog p { color: var(--soft); font-size: 15px; margin: 4px 0 16px; }
 .error:empty { display: none; }
 .error::before { content: "! "; font-weight: 700; }
 
+/* The first thing that is seen (js/start.js): the launch picture of iOS goes on in it, so the ground and the mark's place are the same. */
+.starting, .starting body { background: #1b1b1b; }
+.starting .app { visibility: hidden; }
+#start { position: fixed; inset: 0 0 calc(-1 * var(--short)); z-index: 9; overflow: hidden; background: #1b1b1b; pointer-events: none; }
+#start .bands { position: absolute; width: 100%; height: 100%; }
+#start canvas { position: absolute; left: calc(50% - 50px + var(--px1) / 2); top: calc(50% - 50px); width: 100px; height: 100px; }
+#start .spinner { position: absolute; left: calc(50% - 18.6px); top: calc(50% + 69.8px); animation: spin .8s steps(8) infinite; }
 #cover { position: fixed; inset: 0 0 calc(-1 * var(--short)); width: auto; height: auto; margin: 0; padding: 0; border: 0; display: none; place-items: center; color: inherit; background: rgb(27 27 27 / .73); -webkit-backdrop-filter: saturate(2.2) blur(23px); backdrop-filter: saturate(2.2) blur(23px); }
 #cover.on { display: grid; z-index: 10; }
 #cover canvas { width: 100px; height: 100px; }

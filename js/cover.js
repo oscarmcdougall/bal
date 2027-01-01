@@ -25,7 +25,7 @@ function free(pixels) {
 
 // The picture is drawn rather than linked to: no address is needed, so it is there offline too.
 async function mark() {
-  const picture = keptPicture();
+  const picture = keptPicture('launch') ?? keptPicture(); // the mark with its words, as in the owner's screenshot
   if (drawn === (picture ?? '')) return;
   const pen = cover.querySelector('canvas').getContext('2d');
   if (!picture) { pen.clearRect(0, 0, SIZE, SIZE); drawn = ''; return; }

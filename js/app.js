@@ -6,6 +6,7 @@ import { openVault } from './vault.js';
 import { openLink, prepareIcon } from './link.js';
 import { openStore } from './store.js';
 import { tileSvg, TILE_NAMES, ICON, SPINNER } from './art.js';
+import { startScreen, endStart } from './start.js';
 import { showIcon, keepIcon, findAddress, keptPicture, readyPictures } from './icon.js';
 import { startUpdates, takePlace } from './update.js';
 import { VERSION } from './version.js';
@@ -630,6 +631,7 @@ async function refresh({ quiet = false } = {}) {
     setPull(0);
     if (!store.state.accounts.length) render();
     if (secret !== link.secret && link.secret) refresh({ quiet });
+    if (!refreshing) endStart();
   }
 }
 
@@ -852,6 +854,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { if
   setTimeout(() => { render(); atMidnight(); }, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1) - now);
 })();
 fitScreen(STANDALONE);
+startScreen();
 startCover();
 
 const place = SINGLE ? null : takePlace();
@@ -869,6 +872,7 @@ if (!SINGLE) {
   addEventListener('hashchange', () => connect(secretFrom(location.hash)));
   refresh({ quiet: true });
 }
+if (store.state.accounts.length || !refreshing) endStart();
 if (!SINGLE) {
   navigator.storage?.persist?.().catch(() => {});
 }
